@@ -373,13 +373,40 @@ a {
   color: var(--cm-color-text-muted);
 }
 
+.timeline-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .timeline {
   flex: 1;
   overflow-y: auto;
   padding: var(--cm-space-6);
+}
+
+.timeline__inner {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.new-messages {
+  position: absolute;
+  left: 50%;
+  bottom: var(--cm-space-4);
+  transform: translateX(-50%);
+  min-height: 36px;
+  padding: 0 var(--cm-space-4);
+  border: 0;
+  border-radius: var(--cm-radius-pill);
+  background: var(--cm-color-accent);
+  color: var(--cm-color-on-accent);
+  font-size: var(--cm-font-size-md);
+  font-weight: var(--cm-font-weight-semibold);
+  box-shadow: var(--cm-shadow-md);
 }
 
 .divider {

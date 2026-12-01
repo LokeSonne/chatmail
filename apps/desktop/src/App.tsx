@@ -284,6 +284,7 @@ export function App({ backend }: { backend: Backend }) {
               />
             </header>
             <Timeline
+              conversationKey={conversation.key}
               items={open.timeline}
               group={conversation.kind !== 'person' || open.people.length > 1}
               onToggleOriginal={(messageId, show) => void backend.log({ kind: 'trim.override', messageId, showOriginal: show })}

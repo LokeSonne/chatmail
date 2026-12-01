@@ -1,5 +1,5 @@
 import { shortName, type TimelineItem } from '@chatmail/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AttachmentMeta } from '@chatmail/core';
 import { FileCard } from './Attachments.tsx';
 import { ImageGrid, isPreviewable, Lightbox, type ImageView } from './Images.tsx';
@@ -66,17 +66,64 @@ export function Timeline(props: {
   onToggleOriginal(messageId: string, show: boolean): void;
   onOpenAttachment(messageId: string, part: number): void;
   loadImage(messageId: string, part: number, size: number): Promise<string | undefined>;
+  /** Which chat this is: opening a different chat starts at its newest message. */
+  conversationKey: string;
 }) {
   const [view, setView] = useState<ImageView & { messageId: string }>();
   const ref = useRef<HTMLDivElement>(null);
-  const lastId = props.items[props.items.length - 1];
-  // Open at the newest message, and follow new ones.
+  const inner = useRef<HTMLDivElement>(null);
+  /** Whether the user is reading the newest messages (within 80 px of the bottom). */
+  const atBottom = useRef(true);
+  const [unseen, setUnseen] = useState(false);
+
+  // Identify the newest item by a stable key: refreshes rebuild the item objects without anything new arriving.
+  const last = props.items[props.items.length - 1];
+  const lastKey = !last ? '' : last.type === 'topic' ? `topic:${last.topicId}:${last.at}` : `${last.type}:${last.id}`;
+  const lastMine = last?.type === 'message' && last.mine;
+
+  const toBottom = () => {
+    const el = ref.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    atBottom.current = true;
+    setUnseen(false);
+  };
+
+  // Opening a chat starts at its newest message.
+  useLayoutEffect(toBottom, [props.conversationKey]);
+
+  // Something new at the end: follow it if the user was at the bottom or sent it; otherwise offer a button.
+  const prevKey = useRef(lastKey);
+  useLayoutEffect(() => {
+    if (lastKey === prevKey.current) return;
+    prevKey.current = lastKey;
+    if (atBottom.current || lastMine) toBottom();
+    else setUnseen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastKey]);
+
+  // Images loading make the chat taller: stay at the bottom if that is where the user was.
   useEffect(() => {
-    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [lastId]);
+    const el = inner.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (atBottom.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (atBottom.current) setUnseen(false);
+  };
+
   let lastAuthor: string | undefined;
   return (
-    <div className="timeline" role="log" aria-label="Messages" ref={ref}>
+    <div className="timeline-wrap">
+    <div className="timeline" role="log" aria-label="Messages" ref={ref} onScroll={onScroll}>
+      <div className="timeline__inner" ref={inner}>
       {props.items.map((item) => {
         if (item.type === 'topic') {
           lastAuthor = undefined;
@@ -142,6 +189,19 @@ export function Timeline(props: {
           </div>
         );
       })}
+      </div>
+    </div>
+      {unseen && (
+        <button
+          className="new-messages"
+          onClick={() => {
+            ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: 'smooth' });
+            setUnseen(false);
+          }}
+        >
+          New messages ↓
+        </button>
+      )}
       {view && (
         <Lightbox
           view={view}
