@@ -68,7 +68,7 @@ The first sync fetches the last 90 days of mail, up to 500 messages. After that 
 
 **Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Chatmail is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once); larger attachments need Graph upload sessions, which are not built yet.
 
-**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. Attached images show as previews in the chat (click for a full view); other files show as cards. Signature logos and other images placed inside the email's text are left out. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
+**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. Attached images show as previews in the chat (click for a full view); other files show as cards. HEIC photos (iPhone) display natively on macOS; on Windows and Linux they are converted to JPEG for viewing, and attached HEIC photos are sent as JPEG so every recipient can open them. Open still saves the original file. Signature logos and other images placed inside the email's text are left out. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
 
 ## Design tokens
 
@@ -123,3 +123,7 @@ Phase 1 foundation:
 - [x] Load older mail, 90 days (up to 500 messages) at a time
 - [x] Microsoft accounts through Microsoft Graph (sending limited to 3 MB per email)
 - [ ] Mobile app (Expo), doorbell server
+
+## Third-party code
+
+HEIC decoding uses [libheif](https://github.com/strukturag/libheif) via [libheif-js](https://github.com/catdad-experiments/libheif-js), both LGPL-3.0. It is loaded on demand as a separate file (`libheif-bundle`), so it can be replaced independently of the app, as the LGPL requires. HEIC images use the HEVC codec, which is covered by patents in some countries; check the licensing position before distributing the app commercially.

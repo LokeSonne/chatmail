@@ -1,15 +1,18 @@
 import type { OutgoingAttachment } from '@chatmail/core';
 import { useEffect, useState } from 'react';
+import { convertHeicForSending } from '../heic/convert.ts';
 import { fileExt, formatSize, Icon } from './ui.tsx';
 
-/** Reads picked or dropped files into attachments ready to send. */
+/** Reads picked or dropped files into attachments ready to send. HEIC photos become JPEG. */
 export async function readFiles(files: FileList | File[]): Promise<OutgoingAttachment[]> {
   return Promise.all(
-    Array.from(files).map(async (f) => ({
-      filename: f.name,
-      mimeType: f.type || 'application/octet-stream',
-      content: new Uint8Array(await f.arrayBuffer()),
-    })),
+    Array.from(files).map(async (f) =>
+      convertHeicForSending({
+        filename: f.name,
+        mimeType: f.type || 'application/octet-stream',
+        content: new Uint8Array(await f.arrayBuffer()),
+      }),
+    ),
   );
 }
 

@@ -46,6 +46,7 @@ import {
   base64,
 } from '@chatmail/core';
 import { DEMO_SELF, demoMail } from './demo.ts';
+import { heicToJpeg, isHeic, webviewShowsHeic } from '../heic/convert.ts';
 import { SqlJsDriver } from './sqljs.ts';
 import { isTauri, keychainDelete, keychainGet, keychainSet, loopbackSignIn, TauriSqlDriver } from './tauri.ts';
 
@@ -312,6 +313,8 @@ export class Backend {
         const raw = await this.store.raw(messageId);
         if (!raw) return undefined;
         const file = await extractAttachment(raw, part);
+        // HEIC: shown natively on macOS; elsewhere converted to JPEG for viewing (Open still saves the original).
+        if (isHeic(file.mimeType, file.filename) && !webviewShowsHeic()) return URL.createObjectURL(await heicToJpeg(file.content));
         return URL.createObjectURL(new Blob([file.content as BlobPart], { type: file.mimeType }));
       })().catch(() => undefined);
       this.imageUrls.set(key, url);
