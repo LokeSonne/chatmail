@@ -1,6 +1,6 @@
 import type { SqlDriver } from './driver.ts';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /**
  * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
@@ -11,7 +11,8 @@ export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 -- Provider data
-CREATE TABLE IF NOT EXISTS raw_message (id TEXT PRIMARY KEY, mime BLOB NOT NULL, fetched_at INTEGER NOT NULL);
+-- Raw MIME as base64 text: SQLite drivers disagree on BLOBs (the Tauri plugin stores byte arrays as JSON text).
+CREATE TABLE IF NOT EXISTS raw_message (id TEXT PRIMARY KEY, mime_b64 TEXT NOT NULL, fetched_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_cursor (account TEXT PRIMARY KEY, cursor TEXT NOT NULL);
 
 -- Derived
@@ -87,7 +88,36 @@ export interface DbCapabilities {
   fts: boolean;
 }
 
+/**
+ * Schema version 1 stored raw MIME as a BLOB, which the Tauri SQL plugin wrote
+ * as JSON text, so every synced message parsed as empty. Version 2 drops the
+ * raw cache, everything derived from it, the sync cursor (so mail is fetched
+ * again) and the decisions computed from the bad data. User edits are kept.
+ */
+const V1_TO_V2 = [
+  'DROP TABLE IF EXISTS raw_message',
+  'DROP TABLE IF EXISTS message_fts',
+  'DROP TABLE IF EXISTS message',
+  'DROP TABLE IF EXISTS topic',
+  'DROP TABLE IF EXISTS conversation',
+  'DROP TABLE IF EXISTS membership_event',
+  'DROP TABLE IF EXISTS person',
+  'DELETE FROM sync_cursor',
+  "DELETE FROM event WHERE kind = 'decision'",
+];
+
+async function currentVersion(db: SqlDriver): Promise<number> {
+  try {
+    const row = (await db.all<{ value: string }>(`SELECT value FROM meta WHERE key = 'schema_version'`))[0];
+    return row ? Number(row.value) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
+  const from = await currentVersion(db);
+  if (from === 1) for (const stmt of V1_TO_V2) await db.exec(stmt);
   await db.exec(SCHEMA);
   let fts = true;
   try {

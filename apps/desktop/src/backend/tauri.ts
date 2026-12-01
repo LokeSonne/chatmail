@@ -28,7 +28,9 @@ export class TauriSqlDriver implements SqlDriver {
 }
 
 function toPluginValue(v: SqlValue): unknown {
-  return v instanceof Uint8Array ? Array.from(v) : v;
+  // The plugin binds arrays as JSON text, so bytes would be silently corrupted. The core stores bytes as base64.
+  if (v instanceof Uint8Array) throw new Error('TauriSqlDriver cannot store raw bytes; encode them as text first.');
+  return v;
 }
 
 /** The plugin uses numbered placeholders. */

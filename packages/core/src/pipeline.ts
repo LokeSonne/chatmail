@@ -38,6 +38,10 @@ const uuid = () => globalThis.crypto.randomUUID();
 /** Runs the pipeline on raw MIME. See `processMessage`. */
 export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext, ids: { id?: string; providerThreadId?: string } = {}): Promise<ProcessResult> {
   const parsed = await parseMime(raw, ids);
+  // Never store a message that parsed to nothing: it means the bytes were damaged on the way.
+  if (!('from' in parsed.headers) && !('date' in parsed.headers) && !('message-id' in parsed.headers)) {
+    throw new Error(`Could not read message ${ids.id ?? '(no id)'}: no headers found in ${typeof raw === 'string' ? raw.length : raw.byteLength} bytes.`);
+  }
   if (parsed.id && !(await ctx.store.hasMessage(parsed.id))) {
     const bytes = typeof raw === 'string' ? new TextEncoder().encode(raw) : raw;
     await ctx.store.putRaw(parsed.id, bytes, (ctx.now ?? Date.now)());

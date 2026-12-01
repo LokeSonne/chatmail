@@ -3,6 +3,8 @@ import type { DecisionEvent, LogEvent } from '../events/types.ts';
 import type { Address, AttachmentMeta, FeedLabel, TextRange, TrimResult } from '../types.ts';
 import { first, type SqlDriver } from './driver.ts';
 import { migrate, type DbCapabilities } from './schema.ts';
+import { base64 } from '../compose.ts';
+import { fromBase64 } from '../events/crypto.ts';
 
 export interface TopicRow {
   id: string;
@@ -311,12 +313,12 @@ export class Store {
   // ── Raw mail and cursors ───────────────────────────────────────────────────
 
   async putRaw(id: string, mime: Uint8Array, at: number): Promise<void> {
-    await this.db.run(`INSERT OR REPLACE INTO raw_message (id, mime, fetched_at) VALUES (?, ?, ?)`, [id, mime, at]);
+    await this.db.run(`INSERT OR REPLACE INTO raw_message (id, mime_b64, fetched_at) VALUES (?, ?, ?)`, [id, base64(mime), at]);
   }
 
   async raw(id: string): Promise<Uint8Array | undefined> {
-    const mime = (await first<{ mime: unknown }>(this.db, `SELECT mime FROM raw_message WHERE id = ?`, [id]))?.mime;
-    return mime === undefined || mime === null ? undefined : toBytes(mime);
+    const row = await first<{ mime_b64: string }>(this.db, `SELECT mime_b64 FROM raw_message WHERE id = ?`, [id]);
+    return row ? fromBase64(row.mime_b64) : undefined;
   }
 
   async cursor(account: string): Promise<string | undefined> {
@@ -326,12 +328,4 @@ export class Store {
   async setCursor(account: string, cursor: string): Promise<void> {
     await this.db.run(`INSERT INTO sync_cursor (account, cursor) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET cursor = excluded.cursor`, [account, cursor]);
   }
-}
-
-/** Drivers return BLOBs differently: Uint8Array (node, sql.js), number[] (Tauri SQL plugin), or text. */
-export function toBytes(value: unknown): Uint8Array {
-  if (value instanceof Uint8Array) return value;
-  if (Array.isArray(value)) return Uint8Array.from(value as number[]);
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  return new TextEncoder().encode(String(value));
 }

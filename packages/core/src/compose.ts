@@ -29,9 +29,10 @@ function formatAddress(a: Address): string {
 }
 
 export function base64(bytes: Uint8Array): string {
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
+  // Chunked: building one character at a time is slow for multi-megabyte messages.
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += 0x8000) parts.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)));
+  return btoa(parts.join(''));
 }
 
 /** Base64url without padding, as the Gmail API expects for `raw`. */

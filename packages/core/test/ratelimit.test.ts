@@ -4,7 +4,6 @@ import { syncGmail } from '../src/gmail/sync.ts';
 import { authedFetch, backoffMs, HttpError, type FetchLike } from '../src/http.ts';
 import { RateLimiter } from '../src/ratelimit.ts';
 import { base64url } from '../src/compose.ts';
-import { toBytes } from '../src/db/store.ts';
 import { eml, ME, newContext } from './helpers.ts';
 
 type Res = Awaited<ReturnType<FetchLike>>;
@@ -91,9 +90,4 @@ describe('resumable sync', () => {
     expect(results.map((r) => r.messageId)).toEqual(['g1', 'g2', 'g3']);
   });
 
-  it('reads BLOBs from every driver shape', () => {
-    expect(toBytes([104, 105])).toEqual(new Uint8Array([104, 105]));
-    expect(toBytes(new Uint8Array([1]))).toEqual(new Uint8Array([1]));
-    expect(new TextDecoder().decode(toBytes('hi'))).toBe('hi');
-  });
 });
