@@ -6,6 +6,7 @@ import { ConversationList } from './components/ConversationList.tsx';
 import { Details } from './components/Details.tsx';
 import { NewMessage } from './components/NewMessage.tsx';
 import { ChatActions } from './components/ChatActions.tsx';
+import { AccountMenu } from './components/AccountMenu.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { Avatar, Icon } from './components/ui.tsx';
 
@@ -30,7 +31,6 @@ export function App({ backend }: { backend: Backend }) {
   const [topicChoice, setTopicChoice] = useState<Record<string, string>>({});
   const [syncing, setSyncing] = useState<string>();
   const [notice, setNotice] = useState<string | undefined>(backend.notice);
-  const [signingIn, setSigningIn] = useState(false);
   const [composing, setComposing] = useState(false);
   const [backfill, setBackfill] = useState<Awaited<ReturnType<Backend['backfill']>>>();
   const [loadingOlder, setLoadingOlder] = useState<string>();
@@ -163,27 +163,7 @@ export function App({ backend }: { backend: Backend }) {
             {syncing ? '…' : 'Sync'}
           </button>
         )}
-        {backend.account.demo && backend.canSignIn && (
-          <button
-            className="rail__item"
-            disabled={signingIn}
-            title={signingIn ? 'Finish signing in in your browser' : 'Sign in with Google'}
-            onClick={() => {
-              setSigningIn(true);
-              setNotice(undefined);
-              backend
-                .signIn()
-                .catch((e: unknown) => setNotice(`Sign-in failed. ${e instanceof Error ? e.message : String(e)}`))
-                .finally(() => setSigningIn(false));
-            }}
-          >
-            <Icon name="plus" size={20} />
-            {signingIn ? '…' : 'Sign in'}
-          </button>
-        )}
-        <div title={backend.account.address}>
-          <Avatar person={{ name: '', address: backend.account.address }} size="sm" />
-        </div>
+        <AccountMenu backend={backend} onError={setNotice} />
       </nav>
 
       {notice && (

@@ -14,8 +14,15 @@ import {
   replyDefaults,
   replySubject,
   Store,
-  syncGmail,
-  loadOlderGmail,
+  syncMail,
+  loadOlder,
+  gmailProvider,
+  GraphProvider,
+  GOOGLE,
+  MICROSOFT,
+  type MailProvider,
+  type ProviderKind,
+  type OAuthServer,
   backfillState,
   type BackfillState,
   type LoadOlderResult,
@@ -40,7 +47,7 @@ import {
 } from '@chatmail/core';
 import { DEMO_SELF, demoMail } from './demo.ts';
 import { SqlJsDriver } from './sqljs.ts';
-import { isTauri, keychainGet, keychainSet, loopbackSignIn, TauriSqlDriver } from './tauri.ts';
+import { isTauri, keychainDelete, keychainGet, keychainSet, loopbackSignIn, TauriSqlDriver } from './tauri.ts';
 
 export interface Draft {
   conversationKey: string;
@@ -62,7 +69,7 @@ export interface FileInfo {
 
 function checkSize(files: OutgoingAttachment[] | undefined) {
   const total = attachmentsSize(files);
-  if (total > MAX_ATTACHMENT_BYTES) throw new Error(`Attachments total ${(total / 1024 / 1024).toFixed(1)} MB; Gmail allows 25 MB per email.`);
+  if (total > MAX_ATTACHMENT_BYTES) throw new Error(`Attachments total ${(total / 1024 / 1024).toFixed(1)} MB; the limit is 25 MB per email.`);
 }
 
 export interface TopicInfo {
@@ -83,8 +90,43 @@ function deviceId(): string {
   }
 }
 
-const GOOGLE_CLIENT_ID = import.meta.env['VITE_GOOGLE_CLIENT_ID'] as string | undefined;
-const GOOGLE_CLIENT_SECRET = import.meta.env['VITE_GOOGLE_CLIENT_SECRET'] as string | undefined;
+const env = (k: string) => (import.meta.env[k] as string | undefined) || undefined;
+
+interface ProviderConfig {
+  name: string;
+  server: OAuthServer;
+  clientId: string | undefined;
+  clientSecret: string | undefined;
+  /** Keychain entry for the refresh token. */
+  refreshKey: string;
+  /** Local database file; one per provider, so accounts never mix. */
+  database: string;
+  /** Loopback redirect host registered with the provider. */
+  redirectHost: string;
+}
+
+export const PROVIDERS: Record<ProviderKind, ProviderConfig> = {
+  google: {
+    name: 'Google',
+    server: GOOGLE,
+    clientId: env('VITE_GOOGLE_CLIENT_ID'),
+    clientSecret: env('VITE_GOOGLE_CLIENT_SECRET'),
+    refreshKey: 'google.refresh',
+    database: 'sqlite:chatmail.db',
+    redirectHost: '127.0.0.1',
+  },
+  microsoft: {
+    name: 'Microsoft',
+    server: MICROSOFT,
+    clientId: env('VITE_MICROSOFT_CLIENT_ID'),
+    // Public client: Microsoft desktop apps use PKCE without a secret.
+    clientSecret: undefined,
+    refreshKey: 'microsoft.refresh',
+    database: 'sqlite:chatmail-microsoft.db',
+    // Azure matches http://localhost redirect URIs on any port.
+    redirectHost: 'localhost',
+  },
+};
 /**
  * In the desktop app, Google requests go through Tauri's HTTP plugin (Rust), so the
  * webview's cross-origin rules never apply. In a plain browser, the normal fetch.
@@ -99,7 +141,7 @@ const fetchImpl: FetchLike = async (url, init) => {
 
 /** Keychain entries. Only small values: Windows Credential Manager caps a secret at 2.5 KB. */
 const KEY_ACCOUNT = 'account';
-const KEY_REFRESH = 'google.refresh';
+const KEY_PROVIDER = 'provider';
 const KEY_LEGACY_TOKENS = 'google.tokens';
 
 /**
@@ -108,31 +150,33 @@ const KEY_LEGACY_TOKENS = 'google.tokens';
  */
 export class Backend {
   private state: ViewState = materialize([]);
-  private gmail: GmailClient | undefined;
+  private mail: MailProvider | undefined;
   private listeners = new Set<() => void>();
 
   private constructor(
     readonly store: Store,
     private ctx: PipelineContext,
-    public account: { address: string; demo: boolean },
+    public account: { address: string; demo: boolean; provider?: ProviderKind },
   ) {}
 
   static async create(): Promise<Backend> {
     // Signed in: the persistent database. Otherwise: demo mail in memory, so it never mixes with real mail.
-    let savedAccount = isTauri() ? await keychainGet(KEY_ACCOUNT) : null;
+    let savedAccount = isTauri() ? (await keychainGet(KEY_ACCOUNT)) || null : null;
+    // Accounts from before Microsoft support are Google.
+    const kind: ProviderKind = ((isTauri() && (await keychainGet(KEY_PROVIDER))) as ProviderKind | null) || 'google';
     let notice: string | undefined;
-    if (savedAccount && !(await Backend.savedRefreshToken())) {
+    if (savedAccount && !(await Backend.savedRefreshToken(kind))) {
       notice = `Signed in as ${savedAccount}, but the saved sign-in is missing from the system keychain. Sign in again.`;
       savedAccount = null;
     }
-    const driver = savedAccount ? await TauriSqlDriver.open() : await SqlJsDriver.create();
+    const driver = savedAccount ? await TauriSqlDriver.open(PROVIDERS[kind].database) : await SqlJsDriver.create();
     const store = await Store.open(driver);
     const id = deviceId();
     const address = savedAccount ?? DEMO_SELF;
     const backend = new Backend(store, { store, self: new Set([address]), deviceId: id }, { address, demo: !savedAccount });
     // A schema upgrade that adds derived fields rebuilds the chats from the raw cache.
     if (store.capabilities.rebuild) await rebuildFromRaw(backend.ctx);
-    if (savedAccount) await backend.connectGmail(savedAccount);
+    if (savedAccount) await backend.connect(kind, savedAccount);
     else if ((await store.conversations()).length === 0) await backend.loadDemo();
     backend.notice = notice;
     await backend.refreshState();
@@ -142,10 +186,11 @@ export class Backend {
   /** A problem the UI should show, e.g. a sign-in that could not be restored. */
   notice: string | undefined;
 
-  private static async savedRefreshToken(): Promise<string | undefined> {
-    const refreshToken = await keychainGet(KEY_REFRESH);
+  private static async savedRefreshToken(kind: ProviderKind): Promise<string | undefined> {
+    const refreshToken = await keychainGet(PROVIDERS[kind].refreshKey);
     if (refreshToken) return refreshToken;
-    // Builds before this fix stored the whole token set.
+    if (kind !== 'google') return undefined;
+    // Early builds stored Google's whole token set.
     const legacy = await keychainGet(KEY_LEGACY_TOKENS);
     return legacy ? (JSON.parse(legacy) as TokenSet).refreshToken : undefined;
   }
@@ -154,8 +199,14 @@ export class Backend {
     return this.ctx.self;
   }
 
+  /** Providers the user can sign in with: desktop app, and a client ID configured. */
+  get signInProviders(): ProviderKind[] {
+    if (!isTauri()) return [];
+    return (Object.keys(PROVIDERS) as ProviderKind[]).filter((k) => !!PROVIDERS[k].clientId);
+  }
+
   get canSignIn(): boolean {
-    return isTauri() && !!GOOGLE_CLIENT_ID;
+    return this.signInProviders.length > 0;
   }
 
   onChange(listener: () => void): () => void {
@@ -221,7 +272,7 @@ export class Backend {
   }
 
   /**
-   * Opens an attachment straight from the cached raw mail (no Gmail request).
+   * Opens an attachment straight from the cached raw mail (no request to the mail provider).
    * Desktop: saved to Downloads under a free name, then opened with its default app.
    * Browser: downloaded.
    */
@@ -249,14 +300,14 @@ export class Backend {
   // ── Triage: Done, snooze, read state ────────────────────────────────────
 
   /**
-   * Changes labels locally first (so the UI responds at once), then in Gmail.
+   * Changes labels locally first (so the UI responds at once), then at the mail provider.
    * If Gmail fails, the error surfaces and the next sync's label changes correct the local copy.
    */
   private async relabel(ids: string[], add: string[], remove: string[]): Promise<void> {
     if (ids.length === 0) return;
     for (const id of ids) await this.store.changeLabels(id, add, remove);
     await this.changed();
-    if (this.gmail) await this.gmail.batchModify(ids, add, remove);
+    if (this.mail) await this.mail.modify(ids, add, remove);
   }
 
   private async incoming(key: string) {
@@ -347,8 +398,8 @@ export class Backend {
     });
     let providerId: string | undefined;
     let threadId: string | undefined;
-    if (this.gmail) {
-      const sent = await this.gmail.send(mime, startsNewTopic ? undefined : last?.providerThreadId);
+    if (this.mail) {
+      const sent = await this.mail.send(mime, startsNewTopic ? undefined : last?.providerThreadId);
       providerId = sent.id;
       threadId = sent.threadId;
     }
@@ -371,8 +422,8 @@ export class Backend {
     });
     let providerId: string | undefined;
     let threadId: string | undefined;
-    if (this.gmail) {
-      const sent = await this.gmail.send(mime);
+    if (this.mail) {
+      const sent = await this.mail.send(mime);
       providerId = sent.id;
       threadId = sent.threadId;
     }
@@ -384,50 +435,69 @@ export class Backend {
   // ── Account ───────────────────────────────────────────────────────────────
 
   /** Desktop sign-in: PKCE + loopback redirect. Tokens go to the OS keychain. */
-  async signIn(): Promise<void> {
-    if (!this.canSignIn || !GOOGLE_CLIENT_ID) throw new Error('Sign-in needs the desktop app and VITE_GOOGLE_CLIENT_ID.');
+  async signIn(kind: ProviderKind): Promise<void> {
+    const p = PROVIDERS[kind];
+    if (!isTauri() || !p.clientId) throw new Error(`Sign-in with ${p.name} needs the desktop app and its client ID in apps/desktop/.env.`);
+    const clientId = p.clientId;
     const pkce = await createPkce();
     const state = crypto.randomUUID();
-    const { code, redirectUri, state: returned } = await loopbackSignIn((redirectUri) => authorizationUrl({ clientId: GOOGLE_CLIENT_ID, redirectUri, challenge: pkce.challenge, state }));
-    if (returned !== state) throw new Error('Sign-in state mismatch.');
-    const tokens = await step('Exchanging the sign-in code with Google', () =>
-      exchangeCode(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), code, verifier: pkce.verifier, redirectUri }),
+    const { code, redirectUri, state: returned } = await loopbackSignIn(
+      (redirectUri) => authorizationUrl({ clientId, redirectUri, challenge: pkce.challenge, state, server: p.server }),
+      p.redirectHost,
     );
-    if (!tokens.refreshToken) throw new Error('Google did not return a refresh token. Remove Chatmail from your Google account’s third-party access and sign in again.');
-    const profile = await step('Reading your Gmail profile', () => new GmailClient(async () => tokens.accessToken, fetchImpl).profile());
-    const address = profile.emailAddress.toLowerCase();
+    if (returned !== state) throw new Error('Sign-in state mismatch.');
+    const tokens = await step(`Exchanging the sign-in code with ${p.name}`, () =>
+      exchangeCode(fetchImpl, { clientId, ...(p.clientSecret ? { clientSecret: p.clientSecret } : {}), code, verifier: pkce.verifier, redirectUri, server: p.server }),
+    );
+    if (!tokens.refreshToken) throw new Error(`${p.name} did not return a refresh token. Remove Chatmail from your account’s connected apps and sign in again.`);
+    const address = await step(`Reading your ${p.name} profile`, () => Backend.makeProvider(kind, async () => tokens.accessToken).address());
     await step('Saving the sign-in to the system keychain', async () => {
-      await keychainSet(KEY_REFRESH, tokens.refreshToken!);
+      await keychainSet(p.refreshKey, tokens.refreshToken!);
+      await keychainSet(KEY_PROVIDER, kind);
       await keychainSet(KEY_ACCOUNT, address);
-      if ((await keychainGet(KEY_ACCOUNT)) !== address || (await keychainGet(KEY_REFRESH)) !== tokens.refreshToken) {
+      if ((await keychainGet(KEY_ACCOUNT)) !== address || (await keychainGet(p.refreshKey)) !== tokens.refreshToken) {
         throw new Error('the keychain did not return what was saved');
       }
     });
-    // Reopen on the persistent database; the app syncs on start.
+    // Reopen on this account's database; the app syncs on start.
     location.reload();
   }
 
-  private async connectGmail(address: string) {
-    const refreshToken = await Backend.savedRefreshToken();
-    if (!refreshToken || !GOOGLE_CLIENT_ID) return;
+  /** Forgets the account on this device (its mail stays in the local database until you sign in again). */
+  async signOut(): Promise<void> {
+    if (!isTauri()) return;
+    for (const key of [KEY_ACCOUNT, KEY_PROVIDER, KEY_LEGACY_TOKENS, ...Object.values(PROVIDERS).map((p) => p.refreshKey)]) await keychainDelete(key);
+    location.reload();
+  }
+
+  private static makeProvider(kind: ProviderKind, token: () => Promise<string>): MailProvider {
+    return kind === 'google' ? gmailProvider(new GmailClient(token, fetchImpl)) : new GraphProvider(token, fetchImpl);
+  }
+
+  private async connect(kind: ProviderKind, address: string) {
+    const p = PROVIDERS[kind];
+    const refreshToken = await Backend.savedRefreshToken(kind);
+    if (!refreshToken || !p.clientId) return;
+    const clientId = p.clientId;
     // Access tokens live in memory only; the first request refreshes one.
     const token = tokenProvider(
       { accessToken: '', refreshToken, expiresAt: 0 },
-      (rt) => refresh(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), refreshToken: rt }),
+      (rt) => refresh(fetchImpl, { clientId, ...(p.clientSecret ? { clientSecret: p.clientSecret } : {}), refreshToken: rt, server: p.server }),
+      // Microsoft rotates refresh tokens: keep the newest.
       (t) => {
-        if (t.refreshToken && t.refreshToken !== refreshToken) void keychainSet(KEY_REFRESH, t.refreshToken);
+        if (t.refreshToken && t.refreshToken !== refreshToken) void keychainSet(p.refreshKey, t.refreshToken);
       },
     );
-    this.gmail = new GmailClient(token, fetchImpl);
-    this.account = { address, demo: false };
+    this.mail = Backend.makeProvider(kind, token);
+    this.account = { address, demo: false, provider: kind };
     this.ctx = { ...this.ctx, self: new Set([address]) };
   }
 
   private running: Promise<void> | undefined;
 
   /**
-   * Syncs with Gmail. Only one sync runs at a time: a second call while one is
-   * running joins it, so the user's Gmail quota is never spent twice.
+   * Syncs with the mail provider. Only one sync runs at a time: a second call while one is
+   * running joins it, so the provider's quota is never spent twice.
    */
   private aliasesChecked = false;
 
@@ -437,11 +507,11 @@ export class Backend {
    * so mail sent from an alias shows as the user's and not as a Bcc from someone else.
    */
   private async checkAliases(): Promise<void> {
-    if (this.aliasesChecked || !this.gmail) return;
+    if (this.aliasesChecked || !this.mail) return;
     this.aliasesChecked = true;
     let aliases: string[] = [];
     try {
-      aliases = await this.gmail.sendAs();
+      aliases = await this.mail.aliases();
     } catch {
       // Keep going with the account address; SENT labels still identify the user's mail.
     }
@@ -456,7 +526,7 @@ export class Backend {
 
   /** Where older mail would load from, or undefined in demo mode / before the first sync. */
   async backfill(): Promise<BackfillState | undefined> {
-    if (!this.gmail) return undefined;
+    if (!this.mail) return undefined;
     return backfillState(this.ctx, this.account.address);
   }
 
@@ -465,13 +535,13 @@ export class Backend {
    * Waits for any running sync first, so the two never spend quota at once.
    */
   async loadOlder(onProgress?: (fetched: number) => void): Promise<LoadOlderResult | undefined> {
-    if (!this.gmail) return undefined;
+    if (!this.mail) return undefined;
     while (this.running) await this.running.catch(() => undefined);
     let result: LoadOlderResult | undefined;
     this.running = (async () => {
       try {
         await this.checkAliases();
-        result = await loadOlderGmail(this.gmail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+        result = await loadOlder(this.mail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
       } finally {
         this.running = undefined;
         await this.changed();
@@ -482,11 +552,11 @@ export class Backend {
   }
 
   sync(onProgress?: (fetched: number) => void): Promise<void> {
-    if (!this.gmail) return Promise.resolve();
+    if (!this.mail) return Promise.resolve();
     this.running ??= (async () => {
       try {
         await this.checkAliases();
-        await syncGmail(this.gmail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+        await syncMail(this.mail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
       } finally {
         this.running = undefined;
         await this.changed();

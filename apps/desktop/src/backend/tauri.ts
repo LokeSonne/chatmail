@@ -65,10 +65,10 @@ export function splitStatements(sql: string): string[] {
 }
 
 /** Runs the OAuth loopback flow in Rust: opens the browser, waits for the redirect, returns the code. */
-export async function loopbackSignIn(authUrlFor: (redirectUri: string) => string): Promise<{ code: string; redirectUri: string; state: string }> {
+export async function loopbackSignIn(authUrlFor: (redirectUri: string) => string, host = '127.0.0.1'): Promise<{ code: string; redirectUri: string; state: string }> {
   const { invoke } = await import('@tauri-apps/api/core');
   const port = await invoke<number>('oauth_listen');
-  const redirectUri = `http://127.0.0.1:${port}`;
+  const redirectUri = `http://${host}:${port}`;
   const { openUrl } = await import('@tauri-apps/plugin-opener');
   await openUrl(authUrlFor(redirectUri));
   const result = await invoke<{ code: string; state: string }>('oauth_wait', { port });
@@ -84,4 +84,9 @@ export async function keychainGet(key: string): Promise<string | null> {
 export async function keychainSet(key: string, value: string): Promise<void> {
   const { invoke } = await import('@tauri-apps/api/core');
   await invoke('keychain_set', { key, value });
+}
+
+export async function keychainDelete(key: string): Promise<void> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('keychain_delete', { key });
 }

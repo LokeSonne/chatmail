@@ -830,6 +830,32 @@ a {
   z-index: 2;
 }
 
+.menu--rail {
+  left: calc(100% + 8px);
+  right: auto;
+  bottom: 0;
+  top: auto;
+  width: 280px;
+}
+
+.account {
+  position: relative;
+}
+
+.account__avatar {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.account__address {
+  padding: 0 10px var(--cm-space-2);
+  font-size: var(--cm-font-size-md);
+  color: var(--cm-color-text);
+}
+
 .menu--down {
   left: auto;
   right: 0;

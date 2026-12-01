@@ -37,20 +37,36 @@ pnpm desktop
 
 `pnpm desktop` starts the UI at http://localhost:1420 in **demo mode**: sample mail run through the real pipeline in an in-memory database.
 
-### Running the desktop app with your Gmail
+### Running the desktop app with your mail
+
+The app works with Gmail and with Microsoft accounts (Outlook.com, Hotmail, Microsoft 365). Set up whichever you use:
+
+**Gmail**
 
 1. In Google Cloud, create an OAuth client of type **Desktop app**, and enable the Gmail API and Google Drive API.
-2. Copy `apps/desktop/.env.example` to `apps/desktop/.env` and fill in the client ID and secret.
-3. Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (Rust, plus WebKitGTK on Linux).
-4. Run the app and choose **Sign in** in the left rail:
+2. Put its client ID and secret in `apps/desktop/.env` (copy `apps/desktop/.env.example`).
+
+**Microsoft**
+
+1. In the Azure portal (Microsoft Entra ID → App registrations), create a registration. Under supported account types, choose **Accounts in any organizational directory and personal Microsoft accounts**.
+2. Under **Authentication**, add the platform **Mobile and desktop applications** with the redirect URI `http://localhost`. Microsoft accepts any port on localhost, which the app picks at sign-in.
+3. Under **API permissions**, add the Microsoft Graph delegated permissions `Mail.ReadWrite`, `Mail.Send`, `User.Read`, `Files.ReadWrite.AppFolder` and `offline_access`.
+4. Put the **Application (client) ID** in `apps/desktop/.env` as `VITE_MICROSOFT_CLIENT_ID`. No secret is needed.
+
+**Then**
+
+1. Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (Rust, plus WebKitGTK on Linux).
+2. Run the app, choose **Sign in** in the left rail, and pick Google or Microsoft:
 
 ```bash
 pnpm --filter @chatmail/desktop tauri dev
 ```
 
-Sign-in opens your browser, and the app catches the redirect on a loopback port. Tokens are stored in the OS keychain, and mail is stored in a local SQLite file.
+Sign-in opens your browser, and the app catches the redirect on a loopback port. Tokens are stored in the OS keychain, and mail is stored in a local SQLite file, one per provider. To switch accounts, click your avatar and choose **Sign out**.
 
-The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours.
+The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours. On Microsoft accounts, mail in Sent Items counts as yours.
+
+**Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Chatmail is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once); larger attachments need Graph upload sessions, which are not built yet.
 
 **Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. Signature logos and other inline images are left out of the file list. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
 
@@ -105,4 +121,5 @@ Phase 1 foundation:
 - [ ] Train and ship the feed and line ONNX models
 - [x] Attachments: open from the cached mail, attach by button or drag-and-drop, send up to Gmail's 25 MB
 - [x] Load older mail, 90 days (up to 500 messages) at a time
-- [ ] Mobile app (Expo), doorbell server, Microsoft Graph
+- [x] Microsoft accounts through Microsoft Graph (sending limited to 3 MB per email)
+- [ ] Mobile app (Expo), doorbell server

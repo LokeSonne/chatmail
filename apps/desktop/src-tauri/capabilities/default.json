@@ -24,6 +24,12 @@
         },
         {
           "url": "https://www.googleapis.com/*"
+        },
+        {
+          "url": "https://login.microsoftonline.com/*"
+        },
+        {
+          "url": "https://graph.microsoft.com/*"
         }
       ]
     },
