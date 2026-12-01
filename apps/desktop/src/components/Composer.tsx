@@ -15,6 +15,8 @@ export interface ComposerProps {
   onPickTopic(topicId: string): void;
   onToggleRole(chip: RecipientChip): void;
   onReplyAll(): void;
+  /** The user says an address the email went to is theirs. */
+  onThatsMe(address: string): void;
   onSend(text: string, newTopic: string | undefined, files: OutgoingAttachment[]): Promise<void>;
 }
 
@@ -104,6 +106,21 @@ export function Composer(props: ComposerProps) {
           <div className="banner__text">
             <strong>You were Bcc’d on this email</strong>
             <span>Your reply goes only to {props.firstName}, so the other recipients won’t learn you were included.</span>
+            {props.defaults.bccSentTo.length > 0 && (
+              <span className="banner__alias">
+                It was sent to{' '}
+                {props.defaults.bccSentTo.slice(0, 3).map((a, i) => (
+                  <span key={a.address}>
+                    {i > 0 && ', '}
+                    <strong>{a.address}</strong>{' '}
+                    <button className="link-button banner__mine" onClick={() => props.onThatsMe(a.address)} aria-label={`${a.address} is my address`}>
+                      That’s me
+                    </button>
+                  </span>
+                ))}
+                {props.defaults.bccSentTo.length > 3 && ` and ${props.defaults.bccSentTo.length - 3} more`}
+              </span>
+            )}
           </div>
           <button onClick={props.onReplyAll}>Reply all anyway</button>
         </div>

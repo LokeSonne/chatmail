@@ -531,19 +531,39 @@ export class Backend {
   private async checkAliases(): Promise<void> {
     if (this.aliasesChecked || !this.mail) return;
     this.aliasesChecked = true;
-    let aliases: string[] = [];
     try {
-      aliases = await this.mail.aliases();
+      this.providerAliases = await this.mail.aliases();
     } catch {
-      // Keep going with the account address; SENT labels still identify the user's mail.
+      // Keep going: sent mail and the user's own choices still identify their addresses.
     }
-    const self = [...new Set([this.account.address, ...aliases])].sort();
+    await this.refreshSelf();
+  }
+
+  private providerAliases: string[] = [];
+
+  /**
+   * The user's addresses: the account, aliases the provider lists, addresses they have
+   * sent from, and addresses they marked as theirs. If the set changed since the chats
+   * were built, rebuilds them, so mail to an alias is not mistaken for a Bcc.
+   */
+  private async refreshSelf(): Promise<void> {
+    const self = [...new Set([this.account.address, ...this.providerAliases, ...(await this.store.sentFromAddresses()), ...this.state.aliases])].sort();
     this.ctx = { ...this.ctx, self: new Set(self) };
     const saved = await this.store.getMeta('self_addresses');
     if (saved !== JSON.stringify(self)) {
       if ((await this.store.stats()).messages > 0) await rebuildFromRaw(this.ctx);
       await this.store.setMeta('self_addresses', JSON.stringify(self));
     }
+  }
+
+  /** The user says an address is theirs (e.g. an alias the provider does not list). Synced with their other edits. */
+  async markAsMine(address: string): Promise<void> {
+    // Rebuild before telling the UI, so it never reads the chats half-rebuilt.
+    const event = { id: crypto.randomUUID(), deviceId: this.ctx.deviceId, ts: Date.now(), kind: 'self.alias', address, mine: true } as LogEvent;
+    await this.store.appendEvents([event], false);
+    await this.refreshState();
+    await this.refreshSelf();
+    await this.changed();
   }
 
   /** Where older mail would load from, or undefined in demo mode / before the first sync. */
@@ -579,6 +599,8 @@ export class Backend {
       try {
         await this.checkAliases();
         await syncMail(this.mail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+        // New sent mail can reveal an alias.
+        await this.refreshSelf();
       } finally {
         this.running = undefined;
         await this.changed();

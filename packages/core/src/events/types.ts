@@ -23,7 +23,9 @@ export type UserEventBody =
   | { kind: 'trim.override'; messageId: string; showOriginal: boolean }
   | { kind: 'conversation.snooze'; conversationKey: string; until: number | null }
   /** Done up to a message date: the chat leaves Chats until something newer arrives. `upTo: null` undoes it. */
-  | { kind: 'conversation.done'; conversationKey: string; upTo: number | null };
+  | { kind: 'conversation.done'; conversationKey: string; upTo: number | null }
+  /** The user says an address is (or is not) one of theirs, e.g. an alias the provider does not list. */
+  | { kind: 'self.alias'; address: string; mine: boolean };
 
 /** A synced result of a non-deterministic pipeline step (5: feed, 6: trim). */
 export type DecisionBody =

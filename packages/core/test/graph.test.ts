@@ -203,3 +203,16 @@ describe('Microsoft Graph', () => {
     await expect(provider.send(big)).rejects.toThrow(/up to 3 MB/);
   });
 });
+
+describe('aliases', () => {
+  it('reads work-account aliases from proxyAddresses, and falls back to the primary address', async () => {
+    const answer = (body: unknown, ok = true) =>
+      ({ ok, status: ok ? 200 : 403, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) }) as Awaited<ReturnType<FetchLike>>;
+    let proxies: unknown = ['SMTP:Loke@Work.dk', 'smtp:loke.sonne@work.dk', 'X500:/o=whatever'];
+    const fetchImpl: FetchLike = async (url) => (url.includes('proxyAddresses') && proxies === 'forbidden' ? answer({ error: {} }, false) : answer({ mail: 'Loke@Work.dk', proxyAddresses: proxies }));
+    const p = new GraphProvider(async () => 't', fetchImpl, new RateLimiter(1e9, 1e9), { retries: 0, sleep: async () => undefined });
+    expect(await p.aliases()).toEqual(['loke@work.dk', 'loke.sonne@work.dk']);
+    proxies = 'forbidden';
+    expect(await p.aliases()).toEqual(['loke@work.dk']);
+  });
+});

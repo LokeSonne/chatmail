@@ -269,6 +269,12 @@ export class Store {
     return this.db.all<MembershipRow>(`SELECT * FROM membership_event WHERE conversation_key = ? ORDER BY at`, [key]);
   }
 
+  /** Addresses the user has sent from (the provider marked the mail as sent). These are the user's own. */
+  async sentFromAddresses(): Promise<string[]> {
+    const rows = await this.db.all<{ address: string }>(`SELECT DISTINCT lower(json_extract(from_json, '$.address')) AS address FROM message WHERE outgoing = 1`);
+    return rows.map((r) => r.address).filter(Boolean);
+  }
+
   /** What sync has stored so far, for the empty states and diagnostics. */
   async stats(): Promise<{ messages: number; sent: number; fromPeople: number; feeds: number; oldest: number | null; newest: number | null; rawCached: number }> {
     const row = await first<{ messages: number; sent: number; fromPeople: number; feeds: number; oldest: number | null; newest: number | null }>(

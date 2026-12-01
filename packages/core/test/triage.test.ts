@@ -148,3 +148,31 @@ describe('Gmail calls with empty responses', () => {
     expect(JSON.parse(calls[0]!.body)).toEqual({ ids: ['a', 'b'], addLabelIds: [], removeLabelIds: ['UNREAD'] });
   });
 });
+
+describe('aliases the provider does not list', () => {
+  it('shows where a "Bcc" message went, and a self.alias event makes the address the user’s', async () => {
+    const ctx = await newContext();
+    const raw = eml({ id: 'j@x', from: 'Niels <niels@x.dk>', to: ['loke_sonne@hotmail.com'], subject: 'Julefrokost', date: at(1), body: 'Kommer du?' });
+    const r = await processRaw(raw, ctx, { id: 'j', labels: ['INBOX'] });
+    const { replyDefaults } = await import('../src/view.ts');
+    let d = await replyDefaults(ctx.store, materialize(await ctx.store.events()), r.topicId, ctx.self);
+    expect(d).toMatchObject({ bccWarning: true });
+    expect(d.bccSentTo.map((a) => a.address)).toEqual(['loke_sonne@hotmail.com']);
+
+    await log(ctx, { kind: 'self.alias', address: 'Loke_Sonne@hotmail.com', mine: true });
+    const state = materialize(await ctx.store.events());
+    expect([...state.aliases]).toEqual(['loke_sonne@hotmail.com']);
+    const withAlias = { ...ctx, self: new Set([...ctx.self, ...state.aliases]) };
+    await rebuildFromRaw(withAlias);
+    // A rebuild gives topics new IDs; look the topic up again, as the app does.
+    d = await replyDefaults(ctx.store, state, (await ctx.store.message('j'))!.topicId, withAlias.self);
+    expect(d).toMatchObject({ bccWarning: false, bccSentTo: [] });
+    expect(d.chips.map((c) => c.address.address)).toEqual(['niels@x.dk']);
+  });
+
+  it('learns addresses the user has sent from', async () => {
+    const ctx = await newContext();
+    await processRaw(eml({ id: 's@x', from: 'Loke <Loke_Sonne@hotmail.com>', to: ['a@b.c'], subject: 'Hi', date: at(1), body: 'Hi' }), ctx, { id: 's', labels: ['SENT'] });
+    expect(await ctx.store.sentFromAddresses()).toEqual(['loke_sonne@hotmail.com']);
+  });
+});

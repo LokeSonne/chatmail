@@ -117,9 +117,20 @@ export class GraphProvider implements MailProvider {
     return String(me.mail || me.userPrincipalName).toLowerCase();
   }
 
-  /** Graph does not expose a personal account's aliases; sent mail is recognised by its folder instead. */
+  /**
+   * Work and school accounts list their aliases in proxyAddresses ("SMTP:primary", "smtp:alias").
+   * Personal accounts (Outlook.com, Hotmail) do not expose them; the app then learns aliases
+   * from sent mail and from the user.
+   */
   async aliases(): Promise<string[]> {
-    return [await this.address()];
+    const primary = await this.address();
+    try {
+      const me = await this.json('/me?$select=mail,userPrincipalName,proxyAddresses');
+      const proxies = ((me.proxyAddresses ?? []) as string[]).filter((p) => /^smtp:/i.test(p)).map((p) => p.slice(5).toLowerCase());
+      return [...new Set([primary, ...proxies])];
+    } catch {
+      return [primary];
+    }
   }
 
   async list({ after, before, max }: { after?: number; before?: number; max: number }): Promise<MessageRef[]> {

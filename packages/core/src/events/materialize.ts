@@ -13,6 +13,8 @@ export interface ViewState {
   snoozes: Map<string, number>;
   /** conversation key → date of the newest message the user marked done. */
   doneUpTo: Map<string, number>;
+  /** Addresses the user said are theirs. */
+  aliases: Set<string>;
   /** `${messageId}:${step}` → the winning decision. */
   decisions: Map<string, DecisionEvent>;
 }
@@ -58,6 +60,7 @@ export function materialize(events: LogEvent[]): ViewState {
     showOriginal: new Set(),
     snoozes: new Map(),
     doneUpTo: new Map(),
+    aliases: new Set(),
     decisions: new Map(),
   };
   const directMerges = new Map<string, string>();
@@ -92,6 +95,10 @@ export function materialize(events: LogEvent[]): ViewState {
       case 'trim.override':
         if (e.showOriginal) state.showOriginal.add(e.messageId);
         else state.showOriginal.delete(e.messageId);
+        break;
+      case 'self.alias':
+        if (e.mine) state.aliases.add(e.address.toLowerCase());
+        else state.aliases.delete(e.address.toLowerCase());
         break;
       case 'conversation.done':
         if (e.upTo === null) state.doneUpTo.delete(e.conversationKey);

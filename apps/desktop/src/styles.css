@@ -642,7 +642,21 @@ a {
   gap: 2px;
 }
 
-.banner button {
+.banner__alias {
+  margin-top: var(--cm-space-1);
+}
+
+.banner .banner__mine {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cm-color-accent);
+  font-size: var(--cm-font-size-md);
+  font-weight: var(--cm-font-weight-semibold);
+}
+
+.banner > button {
   flex: 0 0 auto;
   min-height: 36px;
   padding: 0 var(--cm-space-3);

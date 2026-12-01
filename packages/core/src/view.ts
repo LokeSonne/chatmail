@@ -190,6 +190,11 @@ export interface ReplyDefaults {
   chips: RecipientChip[];
   /** True when the user was Bcc'd and has not chosen "Reply all anyway". */
   bccWarning: boolean;
+  /**
+   * Where the message the user seems Bcc'd on was sent. If one of these is really
+   * the user's own (an alias), saying so removes the warning.
+   */
+  bccSentTo: Address[];
 }
 
 /**
@@ -202,7 +207,7 @@ export interface ReplyDefaults {
 export async function replyDefaults(store: Store, state: ViewState, topicId: string, self: ReadonlySet<string>): Promise<ReplyDefaults> {
   const messages = await store.messagesInTopic(topicId);
   const last = messages[messages.length - 1];
-  if (!last) return { chips: [], bccWarning: false };
+  if (!last) return { chips: [], bccWarning: false, bccSentTo: [] };
   const lastIncoming = [...messages].reverse().find((m) => !m.outgoing);
   const bccWarning = !!lastIncoming?.bcc && !state.bccReplyAll.has(topicId);
 
@@ -223,5 +228,6 @@ export async function replyDefaults(store: Store, state: ViewState, topicId: str
     role: state.roles.get(roleKey(topicId, c.address.address)) ?? c.role,
   }));
   chips.sort((a, b) => (a.role === b.role ? 0 : a.role === 'to' ? -1 : 1));
-  return { chips, bccWarning };
+  const bccSentTo = bccWarning && lastIncoming ? uniqueAddresses([...lastIncoming.to, ...lastIncoming.cc]) : [];
+  return { chips, bccWarning, bccSentTo };
 }

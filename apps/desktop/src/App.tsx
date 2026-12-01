@@ -77,7 +77,7 @@ export function App({ backend }: { backend: Backend }) {
     const lastTopic = [...timeline].reverse().find((i) => i.type === 'topic');
     const fallback = lastTopic?.type === 'topic' ? lastTopic.topicId : topics[0]?.id;
     const topicId = topicChoice[selected] && topics.some((t) => t.id === topicChoice[selected]) ? topicChoice[selected] : fallback;
-    const defaults = topicId ? await backend.replyDefaults(topicId) : { chips: [], bccWarning: false };
+    const defaults = topicId ? await backend.replyDefaults(topicId) : { chips: [], bccWarning: false, bccSentTo: [] };
     setOpen({ timeline, topics, people, files, topicId, defaults });
   }, [backend, selected, topicChoice]);
 
@@ -301,6 +301,7 @@ export function App({ backend }: { backend: Backend }) {
                   void backend.log({ kind: 'recipient.role', topicId: open.topicId!, address: chip.address.address, role: chip.role === 'to' ? 'cc' : 'to' })
                 }
                 onReplyAll={() => void backend.log({ kind: 'bcc.replyAll', topicId: open.topicId!, enabled: true })}
+                onThatsMe={(address) => void act('Saving your address', backend.markAsMine(address))}
                 onSend={async (text, newTopic, files) => {
                   await backend.send({ conversationKey: conversation.key, topicId: open.topicId!, ...(newTopic ? { newTopic } : {}), chips: open.defaults.chips, text, attachments: files });
                   setTopicChoice({ ...topicChoice, [conversation.key]: '' });
