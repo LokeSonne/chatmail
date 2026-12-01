@@ -89,7 +89,7 @@ describe('label changes from Gmail', () => {
     let historyLabels: string[] | undefined;
     const fetchImpl: FetchLike = async (url) => {
       const u = new URL(url);
-      const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) });
+      const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
       if (u.pathname.endsWith('/profile')) return json({ emailAddress: ME, historyId: '1' });
       if (u.pathname.endsWith('/messages')) return json({ messages: [{ id: 'g1', threadId: 't' }] });
       if (u.pathname.endsWith('/history')) {
@@ -124,5 +124,27 @@ describe('migration from schema 3', () => {
     await rebuildFromRaw({ ...ctx, store });
     const [c] = await listConversations(store, materialize(await store.events()), ctx.self);
     expect(c).toMatchObject({ unread: 1, done: false });
+  });
+});
+
+describe('Gmail calls with empty responses', () => {
+  it('accepts batchModify answering 204 No Content', async () => {
+    const calls: { url: string; body: string }[] = [];
+    const fetchImpl: FetchLike = async (url, init) => {
+      calls.push({ url, body: String(init?.body) });
+      return {
+        ok: true,
+        status: 204,
+        json: async () => {
+          throw new SyntaxError('The string did not match the expected pattern.');
+        },
+        text: async () => '',
+        arrayBuffer: async () => new ArrayBuffer(0),
+      };
+    };
+    const gmail = new GmailClient(async () => 't', fetchImpl, new RateLimiter(1e9, 1e9), { sleep: async () => undefined });
+    await expect(gmail.batchModify(['a', 'b'], [], ['UNREAD'])).resolves.toBeUndefined();
+    expect(calls[0]!.url).toMatch(/messages\/batchModify$/);
+    expect(JSON.parse(calls[0]!.body)).toEqual({ ids: ['a', 'b'], addLabelIds: [], removeLabelIds: ['UNREAD'] });
   });
 });

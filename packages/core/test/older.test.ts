@@ -23,7 +23,7 @@ function fakeGmail(msgs: FakeMsg[], calls: string[]): GmailClient {
   const time = (m: FakeMsg) => NOW - m.daysAgo * DAY;
   const fetchImpl: FetchLike = async (url) => {
     const u = new URL(url);
-    const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) });
+    const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
     if (u.pathname.endsWith('/profile')) return json({ emailAddress: ME, historyId: '1' });
     if (u.pathname.endsWith('/messages')) {
       const q = u.searchParams.get('q') ?? '';

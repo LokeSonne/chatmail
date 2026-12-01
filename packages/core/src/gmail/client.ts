@@ -4,6 +4,15 @@ import { GMAIL_COST, gmailLimiter, type RateLimiter } from '../ratelimit.ts';
 
 const BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
+/**
+ * Reads a JSON response, allowing an empty body: some calls (batchModify) answer
+ * 204 No Content, and WebKit's Response.json() throws on that.
+ */
+export async function jsonBody(res: { text(): Promise<string> }): Promise<any> {
+  const text = await res.text();
+  return text.trim() ? JSON.parse(text) : {};
+}
+
 export function decodeBase64url(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
   const bin = atob(b64);
@@ -37,12 +46,12 @@ export class GmailClient {
 
   private async get(path: string, cost: number): Promise<any> {
     await this.limiter.take(cost);
-    return (await authedFetch(this.fetchImpl, this.token, `${BASE}${path}`, {}, this.retry)).json();
+    return jsonBody(await authedFetch(this.fetchImpl, this.token, `${BASE}${path}`, {}, this.retry));
   }
 
   private async post(path: string, body: unknown, cost: number): Promise<any> {
     await this.limiter.take(cost);
-    return (await authedFetch(this.fetchImpl, this.token, `${BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, this.retry)).json();
+    return jsonBody(await authedFetch(this.fetchImpl, this.token, `${BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, this.retry));
   }
 
   async profile(): Promise<{ emailAddress: string; historyId: string }> {

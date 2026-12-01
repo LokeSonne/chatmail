@@ -88,11 +88,11 @@ export function App({ backend }: { backend: Backend }) {
   const conversation = all.find((c) => c.key === selected);
 
   /** Runs an action and shows its error, e.g. Gmail refusing an archive. */
-  async function act(p: Promise<unknown>) {
+  async function act(what: string, p: Promise<unknown>) {
     try {
       await p;
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : String(e));
+      setNotice(`${what} failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
@@ -101,7 +101,7 @@ export function App({ backend }: { backend: Backend }) {
   useEffect(() => {
     if (!conversation || conversation.unread === 0) return;
     if (markedUnread.current === conversation.key) return;
-    const t = setTimeout(() => void act(backend.markRead(conversation.key)), 600);
+    const t = setTimeout(() => void act('Marking as read', backend.markRead(conversation.key)), 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversation?.key, conversation?.unread]);
@@ -293,13 +293,13 @@ export function App({ backend }: { backend: Backend }) {
               </div>
               <ChatActions
                 conversation={conversation}
-                onMove={() => void act(backend.moveSenders(conversation.senders, conversation.label === 'feed' ? 'person' : 'feed'))}
-                onDone={() => void act(backend.markDone(conversation.key))}
-                onInbox={() => void act(backend.moveToInbox(conversation.key))}
-                onSnooze={(until) => void act(backend.snooze(conversation.key, until))}
+                onMove={() => void act(conversation.label === 'feed' ? 'Moving to Chats' : 'Moving to Feeds', backend.moveSenders(conversation.senders, conversation.label === 'feed' ? 'person' : 'feed'))}
+                onDone={() => void act('Marking as done', backend.markDone(conversation.key))}
+                onInbox={() => void act('Moving back', backend.moveToInbox(conversation.key))}
+                onSnooze={(until) => void act('Snoozing', backend.snooze(conversation.key, until))}
                 onUnread={() => {
                   markedUnread.current = conversation.key;
-                  void act(backend.markUnread(conversation.key));
+                  void act('Marking as unread', backend.markUnread(conversation.key));
                 }}
               />
             </header>
