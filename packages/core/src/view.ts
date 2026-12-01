@@ -198,6 +198,25 @@ export interface ReplyDefaults {
   bccSentTo: Address[];
 }
 
+/** Words of an address's local part, e.g. "loke_sonne" → loke, sonne. */
+function nameParts(address: string): string[] {
+  return (address.split('@')[0] ?? '').toLowerCase().split(/[^a-z\u00c0-\u024f]+/).filter((p) => p.length >= 3);
+}
+
+/**
+ * Orders addresses so the ones that look like the user's own come first:
+ * loke_sonne@hotmail.com shares "loke" and "sonne" with loke.sonne@outlook.com.
+ * The rest keep their order.
+ */
+export function likelySelfFirst(addresses: Address[], self: ReadonlySet<string>): Address[] {
+  const mine = new Set([...self].flatMap(nameParts));
+  const score = (a: Address) => [...new Set([...nameParts(a.address), ...a.name.toLowerCase().split(/\s+/)])].filter((p) => mine.has(p)).length;
+  return addresses
+    .map((a, i) => ({ a, i, s: score(a) }))
+    .sort((x, y) => y.s - x.s || x.i - y.i)
+    .map((x) => x.a);
+}
+
 /**
  * Default recipients for a reply in a topic.
  *
@@ -229,6 +248,6 @@ export async function replyDefaults(store: Store, state: ViewState, topicId: str
     role: state.roles.get(roleKey(topicId, c.address.address)) ?? c.role,
   }));
   chips.sort((a, b) => (a.role === b.role ? 0 : a.role === 'to' ? -1 : 1));
-  const bccSentTo = bccWarning && lastIncoming ? uniqueAddresses([...lastIncoming.to, ...lastIncoming.cc]) : [];
+  const bccSentTo = bccWarning && lastIncoming ? likelySelfFirst(uniqueAddresses([...lastIncoming.to, ...lastIncoming.cc]), self) : [];
   return { chips, bccWarning, bccSentTo };
 }

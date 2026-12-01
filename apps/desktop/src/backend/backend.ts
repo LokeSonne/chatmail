@@ -201,8 +201,11 @@ export class Backend {
     const id = deviceId();
     const address = savedAccount ?? DEMO_SELF;
     const backend = new Backend(store, { store, self: new Set([address]), deviceId: id }, { address, demo: !savedAccount });
+    // The user's addresses (incl. aliases they confirmed) must be known before anything is rebuilt.
+    await backend.refreshState();
+    await backend.loadSavedSelf();
     // A schema upgrade that adds derived fields rebuilds the chats from the raw cache.
-    if (store.capabilities.rebuild) await rebuildFromRaw(backend.ctx);
+    if (store.capabilities.rebuild) await backend.rebuild();
     if (savedAccount) await backend.connect(kind, savedAccount);
     else if ((await store.conversations()).length === 0) await backend.loadDemo();
     backend.notice = notice;
@@ -542,7 +545,8 @@ export class Backend {
     );
     this.mail = Backend.makeProvider(kind, token);
     this.account = { address, demo: false, provider: kind };
-    this.ctx = { ...this.ctx, self: new Set([address]) };
+    // Keep the addresses already loaded (aliases); only add the account's.
+    this.ctx = { ...this.ctx, self: new Set([...this.ctx.self, address]) };
   }
 
   private running: Promise<void> | undefined;
@@ -579,11 +583,24 @@ export class Backend {
   private async refreshSelf(): Promise<void> {
     const self = [...new Set([this.account.address, ...this.providerAliases, ...(await this.store.sentFromAddresses()), ...this.state.aliases])].sort();
     this.ctx = { ...this.ctx, self: new Set(self) };
-    const saved = await this.store.getMeta('self_addresses');
-    if (saved !== JSON.stringify(self)) {
-      if ((await this.store.stats()).messages > 0) await rebuildFromRaw(this.ctx);
-      await this.store.setMeta('self_addresses', JSON.stringify(self));
+    await this.store.setMeta('self_addresses', JSON.stringify(self));
+    // Rebuild if the chats were built with a different set of addresses (or it is not known which).
+    if ((await this.store.getMeta('built_self')) !== JSON.stringify(self)) {
+      if ((await this.store.stats()).messages > 0) await this.rebuild();
+      else await this.store.setMeta('built_self', JSON.stringify(self));
     }
+  }
+
+  /** At startup: the addresses saved last time, plus aliases the user confirmed and addresses they sent from. */
+  private async loadSavedSelf(): Promise<void> {
+    const saved = JSON.parse((await this.store.getMeta('self_addresses')) ?? '[]') as string[];
+    this.ctx = { ...this.ctx, self: new Set([...this.ctx.self, ...saved, ...this.state.aliases, ...(await this.store.sentFromAddresses())]) };
+  }
+
+  /** Rebuilds every chat from the raw cache, and records which addresses it used. */
+  private async rebuild(): Promise<void> {
+    await rebuildFromRaw(this.ctx);
+    await this.store.setMeta('built_self', JSON.stringify([...this.ctx.self].sort()));
   }
 
   /** The user says an address is theirs (e.g. an alias the provider does not list). Synced with their other edits. */

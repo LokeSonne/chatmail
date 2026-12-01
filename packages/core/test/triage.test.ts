@@ -176,3 +176,17 @@ describe('aliases the provider does not list', () => {
     expect(await ctx.store.sentFromAddresses()).toEqual(['loke_sonne@hotmail.com']);
   });
 });
+
+describe('likely own address first', () => {
+  it('puts an address that looks like the user’s ahead of the others', async () => {
+    const { likelySelfFirst } = await import('../src/view.ts');
+    const { addr } = await import('../src/address.ts');
+    const list = [addr('manquizzer@gmail.com', 'Lasse'), addr('mortenlaurberg@gmail.com', 'Morten'), addr('loke_sonne@hotmail.com', 'Loke Sonne'), addr('mallaboy@hotmail.com')];
+    expect(likelySelfFirst(list, new Set(['loke.sonne@outlook.com'])).map((a) => a.address)).toEqual([
+      'loke_sonne@hotmail.com',
+      'manquizzer@gmail.com',
+      'mortenlaurberg@gmail.com',
+      'mallaboy@hotmail.com',
+    ]);
+  });
+});
