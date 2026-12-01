@@ -315,7 +315,8 @@ export class Store {
   }
 
   async raw(id: string): Promise<Uint8Array | undefined> {
-    return (await first<{ mime: Uint8Array }>(this.db, `SELECT mime FROM raw_message WHERE id = ?`, [id]))?.mime;
+    const mime = (await first<{ mime: unknown }>(this.db, `SELECT mime FROM raw_message WHERE id = ?`, [id]))?.mime;
+    return mime === undefined || mime === null ? undefined : toBytes(mime);
   }
 
   async cursor(account: string): Promise<string | undefined> {
@@ -325,4 +326,12 @@ export class Store {
   async setCursor(account: string, cursor: string): Promise<void> {
     await this.db.run(`INSERT INTO sync_cursor (account, cursor) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET cursor = excluded.cursor`, [account, cursor]);
   }
+}
+
+/** Drivers return BLOBs differently: Uint8Array (node, sql.js), number[] (Tauri SQL plugin), or text. */
+export function toBytes(value: unknown): Uint8Array {
+  if (value instanceof Uint8Array) return value;
+  if (Array.isArray(value)) return Uint8Array.from(value as number[]);
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  return new TextEncoder().encode(String(value));
 }

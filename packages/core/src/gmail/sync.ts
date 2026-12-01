@@ -36,17 +36,33 @@ export async function syncGmail(gmail: GmailClient, ctx: PipelineContext, opts: 
   return initial(gmail, ctx, opts);
 }
 
+/**
+ * Downloads the listed messages and runs them through the pipeline.
+ *
+ * Each download is saved as raw MIME before anything else happens, so if sync
+ * stops (rate limit, network, app closed) a retry only fetches what is missing.
+ * `refs` are newest first, as Gmail lists them; processing runs oldest first so
+ * parents exist before their replies.
+ */
 async function fetchAndProcess(gmail: GmailClient, ctx: PipelineContext, refs: { id: string; threadId: string }[], opts: GmailSyncOptions, phase: SyncProgress['phase']) {
-  const results: ProcessResult[] = [];
-  const fetched: { raw: Uint8Array; id: string; threadId: string; internal: number }[] = [];
+  const store = ctx.store;
+  const pending: { id: string; threadId: string }[] = [];
+  let fetched = 0;
   for (const ref of refs) {
-    if (await ctx.store.hasMessage(ref.id)) continue;
-    const m = await gmail.getRaw(ref.id);
-    fetched.push({ raw: m.raw, id: m.id, threadId: m.threadId, internal: fetched.length });
-    opts.onProgress?.({ fetched: fetched.length, phase });
+    if (await store.hasMessage(ref.id)) continue;
+    if (!(await store.raw(ref.id))) {
+      const m = await gmail.getRaw(ref.id);
+      await store.putRaw(m.id, m.raw, (ctx.now ?? Date.now)());
+      fetched++;
+      opts.onProgress?.({ fetched, phase });
+    }
+    pending.push(ref);
   }
-  // Gmail lists newest first; process oldest first so parents exist before replies.
-  for (const f of fetched.reverse()) results.push(await processRaw(f.raw, ctx, { id: f.id, providerThreadId: f.threadId }));
+  const results: ProcessResult[] = [];
+  for (const ref of pending.reverse()) {
+    const raw = (await store.raw(ref.id))!;
+    results.push(await processRaw(raw, ctx, { id: ref.id, providerThreadId: ref.threadId }));
+  }
   return results;
 }
 

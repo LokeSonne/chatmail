@@ -20,6 +20,7 @@ export * from './pipeline.ts';
 export * from './view.ts';
 export * from './compose.ts';
 export * from './http.ts';
+export * from './ratelimit.ts';
 export * from './gmail/client.ts';
 export * from './gmail/sync.ts';
 export * from './gmail/drive.ts';

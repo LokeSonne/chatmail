@@ -272,10 +272,23 @@ export class Backend {
     this.ctx = { ...this.ctx, self: new Set([address]) };
   }
 
-  async sync(onProgress?: (fetched: number) => void): Promise<void> {
-    if (!this.gmail) return;
-    await syncGmail(this.gmail, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
-    await this.changed();
+  private running: Promise<void> | undefined;
+
+  /**
+   * Syncs with Gmail. Only one sync runs at a time: a second call while one is
+   * running joins it, so the user's Gmail quota is never spent twice.
+   */
+  sync(onProgress?: (fetched: number) => void): Promise<void> {
+    if (!this.gmail) return Promise.resolve();
+    this.running ??= (async () => {
+      try {
+        await syncGmail(this.gmail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+      } finally {
+        this.running = undefined;
+        await this.changed();
+      }
+    })();
+    return this.running;
   }
 }
 
