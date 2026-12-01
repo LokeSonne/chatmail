@@ -1,0 +1,89 @@
+import type { SqlDriver } from './driver.ts';
+
+export const SCHEMA_VERSION = 1;
+
+/**
+ * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
+ * dropped at any time. `event` is the user's log (user events and decisions) and
+ * is the only table that is synced.
+ */
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+-- Provider data
+CREATE TABLE IF NOT EXISTS raw_message (id TEXT PRIMARY KEY, mime BLOB NOT NULL, fetched_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sync_cursor (account TEXT PRIMARY KEY, cursor TEXT NOT NULL);
+
+-- Derived
+CREATE TABLE IF NOT EXISTS person (address TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS conversation (
+  key TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  members_json TEXT NOT NULL,
+  feed_label TEXT NOT NULL DEFAULT 'person',
+  last_message_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS topic (
+  id TEXT PRIMARY KEY,
+  conversation_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  parent_topic_id TEXT,
+  created_at INTEGER NOT NULL,
+  last_message_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS topic_by_conversation ON topic (conversation_key);
+CREATE TABLE IF NOT EXISTS message (
+  id TEXT PRIMARY KEY,
+  message_id TEXT NOT NULL,
+  provider_thread_id TEXT,
+  topic_id TEXT NOT NULL,
+  conversation_key TEXT NOT NULL,
+  from_json TEXT NOT NULL,
+  to_json TEXT NOT NULL,
+  cc_json TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  date INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  kept_json TEXT NOT NULL,
+  hidden_json TEXT NOT NULL,
+  feed_label TEXT NOT NULL,
+  outgoing INTEGER NOT NULL,
+  bcc INTEGER NOT NULL,
+  attachments_json TEXT NOT NULL,
+  provisional INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS message_by_message_id ON message (message_id);
+CREATE INDEX IF NOT EXISTS message_by_thread ON message (provider_thread_id);
+CREATE INDEX IF NOT EXISTS message_by_topic ON message (topic_id, date);
+CREATE INDEX IF NOT EXISTS message_by_conversation ON message (conversation_key, date);
+CREATE TABLE IF NOT EXISTS membership_event (
+  id TEXT PRIMARY KEY,
+  topic_id TEXT NOT NULL,
+  conversation_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  actor_json TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS membership_by_conversation ON membership_event (conversation_key, at);
+
+-- The user's log: user events and decisions. Synced.
+CREATE TABLE IF NOT EXISTS event (
+  id TEXT PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  ts INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  synced INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS event_by_kind ON event (kind);
+CREATE INDEX IF NOT EXISTS event_unsynced ON event (synced);
+
+-- Full-text search over cached mail
+CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(subject, text, sender, content='', tokenize='unicode61 remove_diacritics 2');
+`;
+
+export async function migrate(db: SqlDriver): Promise<void> {
+  await db.exec(SCHEMA);
+  await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(SCHEMA_VERSION)]);
+}
