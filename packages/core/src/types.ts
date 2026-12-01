@@ -1,0 +1,57 @@
+/** A mailbox address as it appears in a header. `address` is always lower-cased. */
+export interface Address {
+  name: string;
+  address: string;
+}
+
+/** The parts of an email the pipeline needs, extracted from raw MIME. */
+export interface ParsedMessage {
+  /** Our stable ID: the provider's message ID. */
+  id: string;
+  /** Provider thread ID, when the provider has one (Gmail does). */
+  providerThreadId?: string;
+  /** RFC 5322 Message-ID without angle brackets, lower-cased. */
+  messageId: string;
+  inReplyTo?: string;
+  references: string[];
+  subject: string;
+  from: Address;
+  to: Address[];
+  cc: Address[];
+  replyTo: Address[];
+  date: number;
+  /** All header names lower-cased; repeated headers keep the first value. */
+  headers: Record<string, string>;
+  text: string;
+  html?: string;
+  attachments: AttachmentMeta[];
+}
+
+export interface AttachmentMeta {
+  filename: string;
+  mimeType: string;
+  size: number;
+  contentId?: string;
+}
+
+export type FeedLabel = 'person' | 'feed';
+export type LineLabel = 'reply' | 'quote' | 'signature' | 'footer';
+
+/** Character range [start, end) in a message's plain text. */
+export interface TextRange {
+  start: number;
+  end: number;
+}
+
+export interface TrimResult {
+  /** Ranges of the text to show. Everything else sits behind "Show original". */
+  kept: TextRange[];
+  /** What was hidden, for the "… · Show original" label. */
+  hidden: { quote: number; signature: number; footer: number };
+  confidence: number;
+}
+
+export interface FeedResult {
+  label: FeedLabel;
+  confidence: number;
+}
