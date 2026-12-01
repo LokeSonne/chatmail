@@ -78,12 +78,23 @@ CREATE TABLE IF NOT EXISTS event (
 );
 CREATE INDEX IF NOT EXISTS event_by_kind ON event (kind);
 CREATE INDEX IF NOT EXISTS event_unsynced ON event (synced);
-
--- Full-text search over cached mail
-CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(subject, text, sender, content='', tokenize='unicode61 remove_diacritics 2');
 `;
 
-export async function migrate(db: SqlDriver): Promise<void> {
+/** Full-text search over cached mail. Optional: some SQLite builds (e.g. sql.js) lack FTS5. */
+export const FTS_SCHEMA = `CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(subject, text, sender, content='', tokenize='unicode61 remove_diacritics 2');`;
+
+export interface DbCapabilities {
+  fts: boolean;
+}
+
+export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
   await db.exec(SCHEMA);
+  let fts = true;
+  try {
+    await db.exec(FTS_SCHEMA);
+  } catch {
+    fts = false;
+  }
   await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(SCHEMA_VERSION)]);
+  return { fts };
 }

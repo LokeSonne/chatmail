@@ -1,0 +1,43 @@
+import type { ConversationSummary } from '@chatmail/core';
+import { Avatar, formatTime, Icon } from './ui.tsx';
+
+export function ConversationList(props: {
+  title: string;
+  items: ConversationSummary[];
+  selected: string | undefined;
+  query: string;
+  onQuery(q: string): void;
+  onSelect(key: string): void;
+}) {
+  return (
+    <section className="list" aria-label="Conversations">
+      <div className="list__head">
+        <h1 className="list__title">{props.title}</h1>
+        <label className="search">
+          <Icon name="search" size={16} />
+          <span className="sr-only">Search mail</span>
+          <input type="search" placeholder="Search people, topics, text" value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
+        </label>
+      </div>
+      <div className="list__items">
+        {props.items.length === 0 && <p className="list__empty">{props.query ? 'No conversations match.' : 'Nothing here yet.'}</p>}
+        {props.items.map((c) => (
+          <button key={c.key} className="row" aria-current={c.key === props.selected} onClick={() => props.onSelect(c.key)}>
+            <Avatar person={c.members[0]} label={c.kind === 'group' ? c.members.map((m) => m.name[0] ?? m.address[0]).slice(0, 2).join('').toUpperCase() : undefined} size="lg" />
+            <span className="row__body">
+              <span className="row__top">
+                <span className="row__name ellipsis">{c.title}</span>
+                <span className="row__time">{formatTime(c.lastMessageAt)}</span>
+              </span>
+              <span className="row__preview ellipsis">{c.preview}</span>
+              <span className="row__chips">
+                <span className="chip ellipsis">{c.currentTopic}</span>
+                {c.bcc && <span className="chip chip--warn">Bcc</span>}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

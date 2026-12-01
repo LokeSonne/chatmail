@@ -2,6 +2,7 @@ import type { ConversationKind } from '../conversation.ts';
 import type { DecisionEvent, LogEvent } from '../events/types.ts';
 import type { Address, AttachmentMeta, FeedLabel, TextRange, TrimResult } from '../types.ts';
 import { first, type SqlDriver } from './driver.ts';
+import { migrate, type DbCapabilities } from './schema.ts';
 
 export interface TopicRow {
   id: string;
@@ -97,7 +98,15 @@ export function toStoredMessage(r: MessageRow): StoredMessage {
 
 /** Typed access to the local database. All writes go through here. */
 export class Store {
-  constructor(readonly db: SqlDriver) {}
+  constructor(
+    readonly db: SqlDriver,
+    readonly capabilities: DbCapabilities = { fts: true },
+  ) {}
+
+  /** Migrates the database and returns a store that knows which features it has. */
+  static async open(db: SqlDriver): Promise<Store> {
+    return new Store(db, await migrate(db));
+  }
 
   async hasMessage(id: string): Promise<boolean> {
     return !!(await first(this.db, `SELECT 1 AS x FROM message WHERE id = ?`, [id]));
@@ -196,6 +205,7 @@ export class Store {
         m.provisional ? 1 : 0,
       ],
     );
+    if (!this.capabilities.fts) return;
     await this.db.run(`INSERT INTO message_fts (rowid, subject, text, sender) VALUES ((SELECT rowid FROM message WHERE id = ?), ?, ?, ?)`, [
       m.id,
       m.subject,
@@ -249,6 +259,11 @@ export class Store {
   }
 
   async search(query: string, limit = 50): Promise<StoredMessage[]> {
+    if (!this.capabilities.fts) {
+      const like = `%${query.replace(/[%_]/g, (c) => `\\${c}`)}%`;
+      const rows = await this.db.all<MessageRow>(`SELECT * FROM message WHERE subject LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\' ORDER BY date DESC LIMIT ?`, [like, like, limit]);
+      return rows.map(toStoredMessage);
+    }
     const rows = await this.db.all<MessageRow>(
       `SELECT m.* FROM message_fts f JOIN message m ON m.rowid = f.rowid WHERE message_fts MATCH ? ORDER BY m.date DESC LIMIT ?`,
       [query, limit],

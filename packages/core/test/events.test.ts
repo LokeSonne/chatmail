@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createKeyring, exportKey, importKey, unlockKeyring } from '../src/events/crypto.ts';
 import { effectiveTopic, materialize, preferDecision } from '../src/events/materialize.ts';
 import { LogSync, MemoryFolder } from '../src/events/sync.ts';
-import { mergeLogs, type DecisionEvent, type LogEvent } from '../src/events/types.ts';
+import { mergeLogs, type DecisionBody, type DecisionEvent, type LogEvent, type UserEventBody } from '../src/events/types.ts';
 
-const ev = (id: string, deviceId: string, ts: number, body: Omit<LogEvent, 'id' | 'deviceId' | 'ts'>) => ({ id, deviceId, ts, ...body }) as LogEvent;
+const ev = (id: string, deviceId: string, ts: number, body: UserEventBody | DecisionBody) => ({ id, deviceId, ts, ...body }) as LogEvent;
 
 describe('materialize', () => {
   it('applies last-writer-wins per target in the shared order', () => {

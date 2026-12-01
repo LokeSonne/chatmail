@@ -70,6 +70,7 @@ describe('chat assignment', () => {
     const direct = await parseMime(eml({ ...base, id: '2@x', from: 'henrik@n.io', to: [ME] }));
     expect(wasBcc(bcc, SELF)).toBe(true);
     expect(wasBcc(direct, SELF)).toBe(false);
+    expect(assignConversation(bcc, SELF)).toMatchObject({ key: 'person:henrik@n.io', kind: 'person' });
   });
 });
 

@@ -1,0 +1,163 @@
+/**
+ * Sample mail for demo mode. It is processed by the real pipeline, so the demo
+ * shows what the rules actually produce: topics, renames, new topics, Feeds,
+ * trimmed quotes and signatures, a group with someone added, and a Bcc.
+ */
+
+export const DEMO_SELF = 'you@example.com';
+
+interface Demo {
+  id: string;
+  from: string;
+  to?: string[];
+  cc?: string[];
+  subject: string;
+  date: string;
+  inReplyTo?: string;
+  headers?: Record<string, string>;
+  body: string;
+}
+
+const ME = `You <${DEMO_SELF}>`;
+
+const mails: Demo[] = [
+  {
+    id: 'lease-1@lindqvist-ark.dk',
+    from: 'Mara Lindqvist <mara@lindqvist-ark.dk>',
+    cc: ['Erik Holm <erik@lindqvist-ark.dk>'],
+    subject: 'Lease start',
+    date: '2025-11-18T14:05:00Z',
+    body: 'Landlord confirmed they can hand over keys on 1 February. Does that still work for your move?\n\nBest,\nMara\nArchitect, Lindqvist Arkitekter\n+45 33 12 34 56\nwww.lindqvist-ark.dk',
+  },
+  {
+    id: 'lease-2@example.com',
+    from: ME,
+    to: ['Mara Lindqvist <mara@lindqvist-ark.dk>'],
+    cc: ['Erik Holm <erik@lindqvist-ark.dk>'],
+    subject: 'Re: Lease start date',
+    date: '2025-11-18T14:20:00Z',
+    inReplyTo: 'lease-1@lindqvist-ark.dk',
+    body: 'Works for us. Let’s lock it in.\n\nOn Tue, 18 Nov 2025 at 14:05, Mara Lindqvist <mara@lindqvist-ark.dk> wrote:\n> Landlord confirmed they can hand over keys on 1 February.',
+  },
+  {
+    id: 'plan-1@lindqvist-ark.dk',
+    from: 'Mara Lindqvist <mara@lindqvist-ark.dk>',
+    cc: ['Erik Holm <erik@lindqvist-ark.dk>'],
+    subject: 'Revised floor plan — 4th floor',
+    date: '2025-12-01T10:31:00Z',
+    body: 'Hi! Here’s rev 3 with the meeting room moved to the window side, as discussed.\n\nSent from my iPhone',
+  },
+  {
+    id: 'kitchen-1@lindqvist-ark.dk',
+    from: 'Erik Holm <erik@lindqvist-ark.dk>',
+    cc: ['Mara Lindqvist <mara@lindqvist-ark.dk>'],
+    subject: 'Kitchen — glass or open?',
+    date: '2025-12-01T10:42:00Z',
+    inReplyTo: 'plan-1@lindqvist-ark.dk',
+    body: 'Splitting this out so it doesn’t get lost: do you want the kitchen kept open, or closed off with glass?\nGlass adds roughly two weeks.\n\nOn Mon, 1 Dec 2025 at 10:31, Mara Lindqvist <mara@lindqvist-ark.dk> wrote:\n> Hi! Here’s rev 3 with the meeting room moved to the window side.\n> Mara',
+  },
+  {
+    id: 'hiring-1@northbeam.io',
+    from: 'Jonas Berg <jonas@northbeam.io>',
+    to: [ME, 'Anna Kjær <anna@northbeam.io>'],
+    subject: 'Hiring plan draft',
+    date: '2025-12-01T08:50:00Z',
+    body: 'First pass at the hiring plan is in the sheet. Comments welcome before Thursday.',
+  },
+  {
+    id: 'hiring-2@northbeam.io',
+    from: 'Jonas Berg <jonas@northbeam.io>',
+    to: [ME, 'Anna Kjær <anna@northbeam.io>'],
+    cc: ['Priya Nair <priya@northbeam.io>'],
+    subject: 'Re: Hiring plan draft',
+    date: '2025-12-01T09:02:00Z',
+    inReplyTo: 'hiring-1@northbeam.io',
+    body: 'Adding Priya, who owns the data team budget.',
+  },
+  {
+    id: 'hiring-3@northbeam.io',
+    from: 'Priya Nair <priya@northbeam.io>',
+    to: [ME, 'Jonas Berg <jonas@northbeam.io>', 'Anna Kjær <anna@northbeam.io>'],
+    subject: 'Re: Hiring plan draft',
+    date: '2025-12-01T09:15:00Z',
+    inReplyTo: 'hiring-2@northbeam.io',
+    body: 'Thanks for looping me in. Can we move the data role up to January?\n\n________________________________\nFrom: Jonas Berg <jonas@northbeam.io>\nSent: Monday, 1 December 2025 09:02\nTo: Priya Nair\nSubject: Re: Hiring plan draft\n\nAdding Priya, who owns the data team budget.',
+  },
+  {
+    id: 'board-1@northbeam.io',
+    from: 'Henrik Dahl <henrik@northbeam.io>',
+    to: ['Board <board@northbeam.io>'],
+    subject: 'Board update — December',
+    date: '2025-12-01T08:12:00Z',
+    body: 'Sharing the December board update with the group. The deck has the numbers; happy to take questions before the meeting.\n\n-- \nHenrik Dahl\nCFO, Northbeam',
+  },
+  {
+    id: 'dinner-1@gmail.com',
+    from: 'Sofie Hansen <sofie.hansen@example.org>',
+    subject: 'Dinner on Friday?',
+    date: '2025-11-30T18:02:00Z',
+    body: 'Are you free Friday? Thinking that new place on Jægersborggade.',
+  },
+  {
+    id: 'dinner-2@example.com',
+    from: ME,
+    to: ['Sofie Hansen <sofie.hansen@example.org>'],
+    subject: 'Re: Dinner on Friday?',
+    date: '2025-11-30T18:30:00Z',
+    inReplyTo: 'dinner-1@gmail.com',
+    body: 'Yes! 19:00?',
+  },
+  {
+    id: 'dinner-3@gmail.com',
+    from: 'Sofie Hansen <sofie.hansen@example.org>',
+    subject: 'Re: Dinner on Friday?',
+    date: '2025-11-30T18:34:00Z',
+    inReplyTo: 'dinner-2@example.com',
+    body: 'Perfect, I’ll book a table for two.',
+  },
+  {
+    id: 'invoice-2291@northwind.dk',
+    from: 'Northwind Accounting <invoices@northwind.dk>',
+    subject: 'Invoice #2291 — November',
+    date: '2025-11-24T09:00:00Z',
+    body: 'Please find November’s invoice attached. Payment due within 14 days.\n\nThis email and any attachments are confidential and intended solely for the addressee.\nIf you received this email in error, please notify the sender.',
+  },
+  {
+    id: 'brew-1@news.example.com',
+    from: 'Morning Brew <crew@news.example.com>',
+    subject: 'Rates hold steady; retail earnings this week',
+    date: '2025-12-01T07:00:00Z',
+    headers: { 'List-Unsubscribe': '<mailto:unsub@news.example.com>', 'List-Id': 'Morning Brew <brew.news.example.com>', Precedence: 'bulk' },
+    body: 'Good morning. Here is what moved markets yesterday.',
+  },
+  {
+    id: 'gh-1@notifications.example.com',
+    from: 'GitHub <notifications@notifications.example.com>',
+    subject: '2 review requests waiting',
+    date: '2025-12-01T06:40:00Z',
+    headers: { 'Auto-Submitted': 'auto-generated', 'List-Unsubscribe': '<mailto:u@notifications.example.com>' },
+    body: 'You have 2 pull requests waiting for your review.',
+  },
+];
+
+function toEml(m: Demo): string {
+  const headers = [
+    `From: ${m.from}`,
+    `To: ${(m.to ?? [ME]).join(', ')}`,
+    ...(m.cc ? [`Cc: ${m.cc.join(', ')}`] : []),
+    `Subject: ${m.subject}`,
+    `Date: ${new Date(m.date).toUTCString()}`,
+    `Message-ID: <${m.id}>`,
+    ...(m.inReplyTo ? [`In-Reply-To: <${m.inReplyTo}>`, `References: <${m.inReplyTo}>`] : []),
+    ...Object.entries(m.headers ?? {}).map(([k, v]) => `${k}: ${v}`),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: 8bit',
+  ];
+  return `${headers.join('\r\n')}\r\n\r\n${m.body.replace(/\n/g, '\r\n')}\r\n`;
+}
+
+/** Demo mail as raw MIME, oldest first. */
+export function demoMail(): { id: string; raw: string }[] {
+  return [...mails].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ id: m.id, raw: toEml(m) }));
+}

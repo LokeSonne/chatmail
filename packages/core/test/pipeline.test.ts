@@ -169,4 +169,10 @@ describe('search', () => {
     const ctx = await maraScenario();
     expect((await ctx.store.search('kitchen')).map((m) => m.id)).toEqual(['m4@a.dk']);
   });
+
+  it('falls back to LIKE when the SQLite build has no FTS5', async () => {
+    const ctx = await maraScenario();
+    const plain = new (ctx.store.constructor as typeof import('../src/db/store.ts').Store)(ctx.store.db, { fts: false });
+    expect((await plain.search('Kitchen')).map((m) => m.id)).toEqual(['m4@a.dk']);
+  });
 });

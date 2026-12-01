@@ -80,7 +80,7 @@ export async function listConversations(store: Store, state: ViewState, self: Re
 }
 
 export function conversationTitle(kind: string, members: Address[], key: string): string {
-  if (kind === 'list') return key.replace(/^list:/, '');
+  if (kind === 'list') return members[0]?.name || key.replace(/^list:/, '');
   if (members.length === 0) return key.replace(/^\w+:/, '');
   if (members.length === 1) return displayName(members[0]!);
   return members.map(shortName).join(', ');

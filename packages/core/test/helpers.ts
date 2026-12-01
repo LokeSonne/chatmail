@@ -3,7 +3,6 @@ import { createRequire } from 'node:module';
 // Loaded via require: Vite does not yet know `node:sqlite` as a built-in.
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 import type { SqlDriver, SqlValue } from '../src/db/driver.ts';
-import { migrate } from '../src/db/schema.ts';
 import { Store } from '../src/db/store.ts';
 import type { PipelineContext } from '../src/pipeline.ts';
 
@@ -22,9 +21,7 @@ export class NodeSqliteDriver implements SqlDriver {
 }
 
 export async function newStore(): Promise<Store> {
-  const driver = new NodeSqliteDriver();
-  await migrate(driver);
-  return new Store(driver);
+  return Store.open(new NodeSqliteDriver());
 }
 
 export const ME = 'me@example.com';
