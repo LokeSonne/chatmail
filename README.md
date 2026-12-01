@@ -115,14 +115,21 @@ Phase 1 foundation:
 - [x] Gmail client and sync (initial and incremental), Drive app folder, PKCE sign-in
 - [x] Desktop UI: chats, feeds, timeline, composer, topic picker, new topics, Bcc warning, full email writer, new message, Move to Chats/Feeds
 - [x] Tauri shell: SQL plugin, loopback OAuth, OS keychain
-- [ ] Wire the event-log sync (Drive) into the desktop app, including the passphrase setup flow
-- [ ] Merge, split and rename topics from the UI (the events and view support merge and rename already)
 - [x] Done (archive in Gmail), snooze, read and unread, with changes made in Gmail flowing back
 - [ ] Train and ship the feed and line ONNX models
 - [x] Attachments: open from the cached mail, attach by button or drag-and-drop, send up to Gmail's 25 MB
 - [x] Load older mail, 90 days (up to 500 messages) at a time
 - [x] Microsoft accounts through Microsoft Graph (sending limited to 3 MB per email)
-- [ ] Mobile app (Expo), doorbell server
+- [ ] Sending large attachments from Microsoft accounts (over about 3 MB)
+
+**With the second platform (mobile):**
+
+- [ ] Mobile app (Expo) and the doorbell server for push
+- [ ] Sync edits between devices: the encrypted event log in Drive's or OneDrive's app folder, with the recovery-passphrase setup. Until then, edits live in each device's local log.
+
+**Only if needed:**
+
+- [ ] Merge, split and rename topics from the UI, for when the automatic topic rules get it wrong (the core already supports merge and rename)
 
 ## Third-party code
 
