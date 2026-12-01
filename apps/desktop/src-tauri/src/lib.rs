@@ -94,6 +94,37 @@ fn accept_redirect(listener: TcpListener) -> Result<OAuthResult, String> {
     }
 }
 
+#[derive(Serialize)]
+struct HttpReply {
+    status: u16,
+    body: String,
+}
+
+/// Only OAuth token endpoints may be called through `oauth_token`.
+fn is_token_endpoint(url: &str) -> bool {
+    url == "https://oauth2.googleapis.com/token"
+        || (url.starts_with("https://login.microsoftonline.com/") && url.ends_with("/oauth2/v2.0/token") && !url.contains(".."))
+}
+
+/// Posts an OAuth token request from Rust, without the webview's Origin header.
+/// Microsoft refuses token requests that carry an Origin for desktop ("native") apps (AADSTS90023).
+#[tauri::command]
+async fn oauth_token(url: String, body: String) -> Result<HttpReply, String> {
+    if !is_token_endpoint(&url) {
+        return Err(format!("not an OAuth token endpoint: {url}"));
+    }
+    let res = reqwest::Client::new()
+        .post(&url)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = res.status().as_u16();
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(HttpReply { status, body })
+}
+
 #[tauri::command]
 fn keychain_get(key: String) -> Result<Option<String>, String> {
     let entry = keyring::Entry::new(KEYCHAIN_SERVICE, &key).map_err(|e| e.to_string())?;
@@ -174,7 +205,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .manage(OAuthListeners::default())
-        .invoke_handler(tauri::generate_handler![oauth_listen, oauth_wait, keychain_get, keychain_set, keychain_delete, save_attachment])
+        .invoke_handler(tauri::generate_handler![oauth_listen, oauth_wait, keychain_get, keychain_set, keychain_delete, save_attachment, oauth_token])
         .run(tauri::generate_context!())
         .expect("error while running Chatmail");
 }
@@ -182,6 +213,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_token_endpoints_are_allowed() {
+        assert!(is_token_endpoint("https://oauth2.googleapis.com/token"));
+        assert!(is_token_endpoint("https://login.microsoftonline.com/common/oauth2/v2.0/token"));
+        assert!(!is_token_endpoint("https://gmail.googleapis.com/gmail/v1/users/me/profile"));
+        assert!(!is_token_endpoint("https://login.microsoftonline.com.evil.example/common/oauth2/v2.0/token"));
+        assert!(!is_token_endpoint("https://login.microsoftonline.com/../x/oauth2/v2.0/token"));
+        assert!(!is_token_endpoint("http://oauth2.googleapis.com/token"));
+    }
 
     #[test]
     fn file_names_are_made_safe() {

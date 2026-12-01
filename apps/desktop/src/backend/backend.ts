@@ -133,11 +133,33 @@ export const PROVIDERS: Record<ProviderKind, ProviderConfig> = {
  */
 const fetchImpl: FetchLike = async (url, init) => {
   if (isTauri()) {
+    if (isTokenEndpoint(url)) return rustTokenRequest(url, String(init?.body ?? ''));
     const { fetch: tauriFetch } = await import('@tauri-apps/plugin-http');
     return tauriFetch(url, init as RequestInit) as never;
   }
   return fetch(url, init as RequestInit) as never;
 };
+
+function isTokenEndpoint(url: string): boolean {
+  return url === GOOGLE.token || url === MICROSOFT.token;
+}
+
+/**
+ * OAuth token requests (sign-in and refresh) go through a Rust command: Tauri's HTTP
+ * plugin adds the webview's Origin header, and Microsoft refuses token requests with an
+ * Origin for desktop apps (AADSTS90023).
+ */
+async function rustTokenRequest(url: string, body: string): ReturnType<FetchLike> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  const reply = await invoke<{ status: number; body: string }>('oauth_token', { url, body });
+  return {
+    ok: reply.status >= 200 && reply.status < 300,
+    status: reply.status,
+    json: async () => JSON.parse(reply.body),
+    text: async () => reply.body,
+    arrayBuffer: async () => new TextEncoder().encode(reply.body).buffer as ArrayBuffer,
+  };
+}
 
 /** Keychain entries. Only small values: Windows Credential Manager caps a secret at 2.5 KB. */
 const KEY_ACCOUNT = 'account';
