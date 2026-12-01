@@ -111,6 +111,8 @@ export class Backend {
     const id = deviceId();
     const address = savedAccount ?? DEMO_SELF;
     const backend = new Backend(store, { store, self: new Set([address]), deviceId: id }, { address, demo: !savedAccount });
+    // A schema upgrade that adds derived fields rebuilds the chats from the raw cache.
+    if (store.capabilities.rebuild) await rebuildFromRaw(backend.ctx);
     if (savedAccount) await backend.connectGmail(savedAccount);
     else if ((await store.conversations()).length === 0) await backend.loadDemo();
     backend.notice = notice;
@@ -152,13 +154,13 @@ export class Backend {
   }
 
   private async loadDemo() {
-    for (const m of demoMail()) await processRaw(m.raw, this.ctx, { id: m.id });
+    for (const m of demoMail()) await processRaw(m.raw, this.ctx, { id: m.id, labels: m.labels });
   }
 
   // ── Reads ─────────────────────────────────────────────────────────────────
 
   conversations(): Promise<ConversationSummary[]> {
-    return listConversations(this.store, this.state, this.ctx.self);
+    return listConversations(this.store, this.state, this.ctx.self, Date.now());
   }
 
   timeline(key: string): Promise<TimelineItem[]> {
@@ -199,6 +201,63 @@ export class Backend {
 
   stats() {
     return this.store.stats();
+  }
+
+  // ── Triage: Done, snooze, read state ────────────────────────────────────
+
+  /**
+   * Changes labels locally first (so the UI responds at once), then in Gmail.
+   * If Gmail fails, the error surfaces and the next sync's label changes correct the local copy.
+   */
+  private async relabel(ids: string[], add: string[], remove: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    for (const id of ids) await this.store.changeLabels(id, add, remove);
+    await this.changed();
+    if (this.gmail) await this.gmail.batchModify(ids, add, remove);
+  }
+
+  private async incoming(key: string) {
+    return (await this.store.messagesInConversation(key)).filter((m) => !m.outgoing);
+  }
+
+  /** Done: leaves Chats until something newer arrives, and archives the chat in Gmail. */
+  async markDone(key: string): Promise<void> {
+    const messages = await this.store.messagesInConversation(key);
+    const last = messages[messages.length - 1];
+    if (!last) return;
+    await this.log({ kind: 'conversation.done', conversationKey: key, upTo: last.date });
+    await this.log({ kind: 'conversation.snooze', conversationKey: key, until: null });
+    await this.relabel(
+      messages.filter((m) => !m.outgoing && m.inInbox).map((m) => m.id),
+      [],
+      ['INBOX'],
+    );
+  }
+
+  /** Back to Chats: undoes Done and snooze, and puts the latest message back in the Gmail Inbox. */
+  async moveToInbox(key: string): Promise<void> {
+    await this.log({ kind: 'conversation.done', conversationKey: key, upTo: null });
+    await this.log({ kind: 'conversation.snooze', conversationKey: key, until: null });
+    const last = (await this.incoming(key)).at(-1);
+    if (last && !last.inInbox) await this.relabel([last.id], ['INBOX'], []);
+  }
+
+  /** Hides the chat until `until`. Gmail's snooze has no public API, so this lives in the synced event log. */
+  async snooze(key: string, until: number | null): Promise<void> {
+    await this.log({ kind: 'conversation.snooze', conversationKey: key, until });
+  }
+
+  async markRead(key: string): Promise<void> {
+    await this.relabel(
+      (await this.incoming(key)).filter((m) => m.unread).map((m) => m.id),
+      [],
+      ['UNREAD'],
+    );
+  }
+
+  async markUnread(key: string): Promise<void> {
+    const last = (await this.incoming(key)).at(-1);
+    if (last) await this.relabel([last.id], ['UNREAD'], []);
   }
 
   /** Moves everyone who wrote in a chat to Chats or Feeds. Synced as the user's own choice. */

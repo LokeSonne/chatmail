@@ -52,6 +52,8 @@ Sign-in opens your browser, and the app catches the redirect on a loopback port.
 
 The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours.
 
+**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
+
 ## Design tokens
 
 Every colour, size and font in the UI comes from `packages/tokens/src/tokens.ts`:
@@ -99,7 +101,7 @@ Phase 1 foundation:
 - [x] Tauri shell: SQL plugin, loopback OAuth, OS keychain
 - [ ] Wire the event-log sync (Drive) into the desktop app, including the passphrase setup flow
 - [ ] Merge, split and rename topics from the UI (the events and view support merge and rename already)
-- [ ] Done (archive), snooze, and marking as read in the UI
+- [x] Done (archive in Gmail), snooze, read and unread, with changes made in Gmail flowing back
 - [ ] Train and ship the feed and line ONNX models
 - [ ] Attachments: download and send
 - [x] Load older mail, 90 days (up to 500 messages) at a time

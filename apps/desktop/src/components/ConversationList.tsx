@@ -39,13 +39,21 @@ export function ConversationList(props: {
             <Avatar person={c.members[0]} label={c.kind === 'group' ? c.members.map((m) => m.name[0] ?? m.address[0]).slice(0, 2).join('').toUpperCase() : undefined} size="lg" />
             <span className="row__body">
               <span className="row__top">
-                <span className="row__name ellipsis">{c.title}</span>
+                <span className={`row__name ellipsis${c.unread ? ' row__name--unread' : ''}`}>{c.title}</span>
                 <span className="row__time">{formatTime(c.lastMessageAt)}</span>
               </span>
               <span className="row__preview ellipsis">{c.preview}</span>
               <span className="row__chips">
                 <span className="chip ellipsis">{c.currentTopic}</span>
                 {c.bcc && <span className="chip chip--warn">Bcc</span>}
+                {c.snoozed && c.snoozedUntil && (
+                  <span className="chip">Until {new Date(c.snoozedUntil).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                )}
+                {c.unread > 0 && (
+                  <span className="badge" style={{ marginLeft: 'auto' }} aria-label={`${c.unread} unread`}>
+                    {c.unread}
+                  </span>
+                )}
               </span>
             </span>
           </button>

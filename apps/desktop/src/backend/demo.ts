@@ -16,6 +16,8 @@ interface Demo {
   inReplyTo?: string;
   headers?: Record<string, string>;
   body: string;
+  /** Gmail labels; defaults to INBOX (read). */
+  labels?: string[];
 }
 
 const ME = `You <${DEMO_SELF}>`;
@@ -49,6 +51,7 @@ const mails: Demo[] = [
   },
   {
     id: 'kitchen-1@lindqvist-ark.dk',
+    labels: ['INBOX', 'UNREAD'],
     from: 'Erik Holm <erik@lindqvist-ark.dk>',
     cc: ['Mara Lindqvist <mara@lindqvist-ark.dk>'],
     subject: 'Kitchen — glass or open?',
@@ -76,6 +79,7 @@ const mails: Demo[] = [
   },
   {
     id: 'hiring-3@northbeam.io',
+    labels: ['INBOX', 'UNREAD'],
     from: 'Priya Nair <priya@northbeam.io>',
     to: [ME, 'Jonas Berg <jonas@northbeam.io>', 'Anna Kjær <anna@northbeam.io>'],
     subject: 'Re: Hiring plan draft',
@@ -85,6 +89,7 @@ const mails: Demo[] = [
   },
   {
     id: 'board-1@northbeam.io',
+    labels: ['INBOX', 'UNREAD'],
     from: 'Henrik Dahl <henrik@northbeam.io>',
     to: ['Board <board@northbeam.io>'],
     subject: 'Board update — December',
@@ -124,6 +129,7 @@ const mails: Demo[] = [
   },
   {
     id: 'brew-1@news.example.com',
+    labels: ['INBOX', 'UNREAD'],
     from: 'Morning Brew <crew@news.example.com>',
     subject: 'Rates hold steady; retail earnings this week',
     date: '2025-12-01T07:00:00Z',
@@ -132,6 +138,7 @@ const mails: Demo[] = [
   },
   {
     id: 'gh-1@notifications.example.com',
+    labels: ['INBOX', 'UNREAD'],
     from: 'GitHub <notifications@notifications.example.com>',
     subject: '2 review requests waiting',
     date: '2025-12-01T06:40:00Z',
@@ -158,6 +165,8 @@ function toEml(m: Demo): string {
 }
 
 /** Demo mail as raw MIME, oldest first. */
-export function demoMail(): { id: string; raw: string }[] {
-  return [...mails].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ id: m.id, raw: toEml(m) }));
+export function demoMail(): { id: string; raw: string; labels: string[] }[] {
+  return [...mails]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((m) => ({ id: m.id, raw: toEml(m), labels: m.labels ?? (m.from.includes(DEMO_SELF) ? ['SENT'] : ['INBOX']) }));
 }

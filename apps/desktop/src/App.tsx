@@ -1,14 +1,15 @@
 import { shortName, type Address, type ConversationSummary, type RecipientChip, type ReplyDefaults, type TimelineItem } from '@chatmail/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Backend, TopicInfo } from './backend/backend.ts';
 import { Composer } from './components/Composer.tsx';
 import { ConversationList } from './components/ConversationList.tsx';
 import { Details } from './components/Details.tsx';
 import { NewMessage } from './components/NewMessage.tsx';
+import { ChatActions } from './components/ChatActions.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { Avatar, Icon } from './components/ui.tsx';
 
-type Box = 'chats' | 'feeds';
+type Box = 'chats' | 'feeds' | 'done';
 
 interface Open {
   timeline: TimelineItem[];
@@ -50,11 +51,21 @@ export function App({ backend }: { backend: Backend }) {
     return () => clearTimeout(t);
   }, [backend, query, version]);
 
+  const inBox = (c: ConversationSummary, b: Box) => (b === 'done' ? c.done || c.snoozed : !c.done && !c.snoozed && c.label === (b === 'feeds' ? 'feed' : 'person'));
   const items = useMemo(
-    () => all.filter((c) => (box === 'feeds' ? c.label === 'feed' : c.label === 'person')).filter((c) => !matches || matches.has(c.key) || c.title.toLowerCase().includes(query.toLowerCase())),
+    () => all.filter((c) => inBox(c, box)).filter((c) => !matches || matches.has(c.key) || c.title.toLowerCase().includes(query.toLowerCase())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [all, box, matches, query],
   );
-  const feedCount = all.filter((c) => c.label === 'feed').length;
+  const unreadIn = (b: Box) => all.filter((c) => inBox(c, b) && c.unread > 0).length;
+  const chatUnread = unreadIn('chats');
+  const feedUnread = unreadIn('feeds');
+
+  // Snoozed chats come back on time: re-check the list every minute, even in demo mode.
+  useEffect(() => {
+    const tick = setInterval(() => setVersion((v) => v + 1), 60_000);
+    return () => clearInterval(tick);
+  }, []);
 
   useEffect(() => {
     if (!selected || !items.some((c) => c.key === selected)) setSelected(items[0]?.key);
@@ -75,6 +86,28 @@ export function App({ backend }: { backend: Backend }) {
   }, [load, version]);
 
   const conversation = all.find((c) => c.key === selected);
+
+  /** Runs an action and shows its error, e.g. Gmail refusing an archive. */
+  async function act(p: Promise<unknown>) {
+    try {
+      await p;
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // Opening a chat marks it read, in Gmail too, unless the user just chose "Mark unread" for it.
+  const markedUnread = useRef<string>();
+  useEffect(() => {
+    if (!conversation || conversation.unread === 0) return;
+    if (markedUnread.current === conversation.key) return;
+    const t = setTimeout(() => void act(backend.markRead(conversation.key)), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversation?.key, conversation?.unread]);
+  useEffect(() => {
+    if (markedUnread.current && markedUnread.current !== selected) markedUnread.current = undefined;
+  }, [selected]);
 
   async function sync() {
     setSyncing('Syncing…');
@@ -109,14 +142,19 @@ export function App({ backend }: { backend: Backend }) {
         <div className="rail__logo" aria-hidden="true">
           m
         </div>
-        <button className="rail__item" aria-current={box === 'chats' ? 'page' : undefined} onClick={() => setBox('chats')}>
+        <button className="rail__item" aria-current={box === 'chats' ? 'page' : undefined} onClick={() => setBox('chats')} aria-label={`Chats, ${chatUnread} unread`}>
           <Icon name="chat" size={20} />
           Chats
+          {chatUnread > 0 && <span className="badge">{chatUnread}</span>}
         </button>
-        <button className="rail__item" aria-current={box === 'feeds' ? 'page' : undefined} onClick={() => setBox('feeds')} aria-label={`Feeds, ${feedCount}`}>
+        <button className="rail__item" aria-current={box === 'feeds' ? 'page' : undefined} onClick={() => setBox('feeds')} aria-label={`Feeds, ${feedUnread} unread`}>
           <Icon name="feed" size={20} />
           Feeds
-          {feedCount > 0 && <span className="badge badge--feed">{feedCount}</span>}
+          {feedUnread > 0 && <span className="badge badge--feed">{feedUnread}</span>}
+        </button>
+        <button className="rail__item" aria-current={box === 'done' ? 'page' : undefined} onClick={() => setBox('done')}>
+          <Icon name="check" size={20} />
+          Done
         </button>
         <div className="rail__spacer" />
         {!backend.account.demo && (
@@ -200,14 +238,16 @@ export function App({ backend }: { backend: Backend }) {
           )
         }
         onCompose={() => setComposing(true)}
-        title={box === 'chats' ? 'Chats' : 'Feeds'}
+        title={box === 'chats' ? 'Chats' : box === 'feeds' ? 'Feeds' : 'Done'}
         items={items}
         selected={selected}
         query={query}
         onQuery={setQuery}
         onSelect={setSelected}
         empty={
-          stats && (
+          box === 'done' ? (
+            <p className="list__empty">Chats you mark Done or snooze go here. They return when someone writes again, or when the snooze ends.</p>
+          ) : stats && (
             <div className="list__empty">
               {syncing ? (
                 <p>Syncing… {syncing}</p>
@@ -251,11 +291,17 @@ export function App({ backend }: { backend: Backend }) {
                     : open.people.map((p) => p.name || p.address).join(', ')}
                 </div>
               </div>
-              {conversation.senders.length > 0 && (
-                <button className="button" onClick={() => void backend.moveSenders(conversation.senders, conversation.label === 'feed' ? 'person' : 'feed')}>
-                  {conversation.label === 'feed' ? 'Move to Chats' : 'Move to Feeds'}
-                </button>
-              )}
+              <ChatActions
+                conversation={conversation}
+                onMove={() => void act(backend.moveSenders(conversation.senders, conversation.label === 'feed' ? 'person' : 'feed'))}
+                onDone={() => void act(backend.markDone(conversation.key))}
+                onInbox={() => void act(backend.moveToInbox(conversation.key))}
+                onSnooze={(until) => void act(backend.snooze(conversation.key, until))}
+                onUnread={() => {
+                  markedUnread.current = conversation.key;
+                  void act(backend.markUnread(conversation.key));
+                }}
+              />
             </header>
             <Timeline
               items={open.timeline}

@@ -263,6 +263,10 @@ a {
   font-weight: var(--cm-font-weight-medium);
 }
 
+.row__name--unread {
+  font-weight: var(--cm-font-weight-semibold);
+}
+
 .row__time {
   font-size: var(--cm-font-size-sm);
   color: var(--cm-color-text-muted);
@@ -732,6 +736,26 @@ a {
   flex-direction: column;
   gap: 2px;
   z-index: 2;
+}
+
+.menu--down {
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + 8px);
+  width: 260px;
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cm-space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.chat-actions__snooze {
+  position: relative;
 }
 
 .menu__label {
