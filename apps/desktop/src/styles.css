@@ -1211,7 +1211,8 @@ a {
   min-width: 0;
 }
 
-.person-row > div {
+/* Only the text block: the avatar is a div too, and must keep its own centring. */
+.person-row__text {
   display: flex;
   flex-direction: column;
   min-width: 0;

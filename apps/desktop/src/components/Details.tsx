@@ -20,7 +20,7 @@ export function Details(props: { topics: TopicInfo[]; people: Address[]; files: 
         {props.people.map((p) => (
           <div key={p.address} className="person-row">
             <Avatar person={p} size="sm" />
-            <div>
+            <div className="person-row__text">
               <span className="ellipsis">{p.name || p.address}</span>
               <span className="meta ellipsis">{p.address}</span>
             </div>
@@ -35,7 +35,7 @@ export function Details(props: { topics: TopicInfo[]; people: Address[]; files: 
               <span className="file-icon" aria-hidden="true">
                 {fileExt(f.name)}
               </span>
-              <div>
+              <div className="person-row__text">
                 <span className="ellipsis">{f.name}</span>
                 <span className="meta">
                   {formatSize(f.size)} · {formatTime(f.at)}
