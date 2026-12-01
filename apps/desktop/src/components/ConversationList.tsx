@@ -12,6 +12,8 @@ export function ConversationList(props: {
   onCompose?(): void;
   /** Shown instead of the default text when the list is empty and there is no search. */
   empty?: React.ReactNode;
+  /** Shown under the list, e.g. how far back mail goes. */
+  footer?: React.ReactNode;
 }) {
   return (
     <section className="list" aria-label="Conversations">
@@ -49,6 +51,7 @@ export function ConversationList(props: {
           </button>
         ))}
       </div>
+      {props.footer && <div className="list__foot">{props.footer}</div>}
     </section>
   );
 }

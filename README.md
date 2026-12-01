@@ -102,5 +102,5 @@ Phase 1 foundation:
 - [ ] Done (archive), snooze, and marking as read in the UI
 - [ ] Train and ship the feed and line ONNX models
 - [ ] Attachments: download and send
-- [ ] Fetch mail older than the first-sync window
+- [x] Load older mail, 90 days (up to 500 messages) at a time
 - [ ] Mobile app (Expo), doorbell server, Microsoft Graph

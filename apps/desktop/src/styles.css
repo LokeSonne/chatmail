@@ -204,6 +204,19 @@ a {
   gap: 2px;
 }
 
+.list__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cm-space-3);
+  padding: var(--cm-space-3) var(--cm-space-5);
+  border-top: 1px solid var(--cm-color-border);
+}
+
+.list__foot .link-button {
+  font-size: var(--cm-font-size-sm);
+}
+
 .list__empty {
   padding: var(--cm-space-6) var(--cm-space-4);
   color: var(--cm-color-text-muted);

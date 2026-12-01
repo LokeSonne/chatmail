@@ -31,6 +31,8 @@ export function App({ backend }: { backend: Backend }) {
   const [notice, setNotice] = useState<string | undefined>(backend.notice);
   const [signingIn, setSigningIn] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [backfill, setBackfill] = useState<Awaited<ReturnType<Backend['backfill']>>>();
+  const [loadingOlder, setLoadingOlder] = useState<string>();
   const [version, setVersion] = useState(0);
   const [stats, setStats] = useState<Awaited<ReturnType<Backend['stats']>>>();
 
@@ -39,6 +41,7 @@ export function App({ backend }: { backend: Backend }) {
   useEffect(() => {
     void backend.conversations().then(setAll);
     void backend.stats().then(setStats);
+    void backend.backfill().then(setBackfill);
   }, [backend, version]);
 
   useEffect(() => {
@@ -170,6 +173,32 @@ export function App({ backend }: { backend: Backend }) {
       )}
 
       <ConversationList
+        footer={
+          backfill && (
+            <>
+              <span className="hint">
+                {backfill.hasOlder ? `Mail since ${new Date(backfill.before).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'All mail loaded'}
+              </span>
+              {backfill.hasOlder && (
+                <button
+                  className="link-button"
+                  disabled={!!loadingOlder}
+                  onClick={() => {
+                    setLoadingOlder('Loading…');
+                    setNotice(undefined);
+                    backend
+                      .loadOlder((n) => setLoadingOlder(`Fetched ${n}…`))
+                      .then((r) => r && r.fetched === 0 && !r.hasOlder && setNotice('There is no older mail in this account.'))
+                      .catch((e: unknown) => setNotice(`Loading older mail failed: ${e instanceof Error ? e.message : String(e)}`))
+                      .finally(() => setLoadingOlder(undefined));
+                  }}
+                >
+                  {loadingOlder ?? 'Load older mail'}
+                </button>
+              )}
+            </>
+          )
+        }
         onCompose={() => setComposing(true)}
         title={box === 'chats' ? 'Chats' : 'Feeds'}
         items={items}

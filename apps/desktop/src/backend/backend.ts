@@ -15,6 +15,10 @@ import {
   replySubject,
   Store,
   syncGmail,
+  loadOlderGmail,
+  backfillState,
+  type BackfillState,
+  type LoadOlderResult,
   tokenProvider,
   type Address,
   type ConversationSummary,
@@ -336,6 +340,33 @@ export class Backend {
       if ((await this.store.stats()).messages > 0) await rebuildFromRaw(this.ctx);
       await this.store.setMeta('self_addresses', JSON.stringify(self));
     }
+  }
+
+  /** Where older mail would load from, or undefined in demo mode / before the first sync. */
+  async backfill(): Promise<BackfillState | undefined> {
+    if (!this.gmail) return undefined;
+    return backfillState(this.ctx, this.account.address);
+  }
+
+  /**
+   * Fetches the next window of older mail and rebuilds the chats.
+   * Waits for any running sync first, so the two never spend quota at once.
+   */
+  async loadOlder(onProgress?: (fetched: number) => void): Promise<LoadOlderResult | undefined> {
+    if (!this.gmail) return undefined;
+    while (this.running) await this.running.catch(() => undefined);
+    let result: LoadOlderResult | undefined;
+    this.running = (async () => {
+      try {
+        await this.checkAliases();
+        result = await loadOlderGmail(this.gmail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+      } finally {
+        this.running = undefined;
+        await this.changed();
+      }
+    })();
+    await this.running;
+    return result;
   }
 
   sync(onProgress?: (fetched: number) => void): Promise<void> {
