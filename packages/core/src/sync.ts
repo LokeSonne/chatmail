@@ -56,9 +56,16 @@ async function fetchAndProcess(provider: MailProvider, ctx: PipelineContext, ref
     if (await store.hasMessage(ref.id)) continue;
     if (!(await store.raw(ref.id))) {
       const m = await provider.fetch(ref);
-      await store.putRaw(m.id, m.raw, (ctx.now ?? Date.now)(), { ...(m.threadId ? { threadId: m.threadId } : {}), labels: m.labels });
+      const meta = { ...(m.threadId ? { threadId: m.threadId } : {}), labels: m.labels };
       fetched++;
       opts.onProgress?.({ fetched, phase });
+      // Mail the app sent without learning its ID is stored under its Message-ID: adopt the provider's copy.
+      const messageId = (await parseMime(m.raw, { id: m.id })).messageId;
+      if (messageId && messageId !== m.id && (await store.hasMessage(messageId))) {
+        await store.rekeyMessage(messageId, m.id, m.raw, meta, (ctx.now ?? Date.now)());
+        continue;
+      }
+      await store.putRaw(m.id, m.raw, (ctx.now ?? Date.now)(), meta);
     }
     pending.push(ref);
   }

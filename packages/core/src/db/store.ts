@@ -385,6 +385,17 @@ export class Store {
     await this.setLabels(id, applyLabelChange(base, add, remove));
   }
 
+  /**
+   * Gives a message the provider's ID. Used when the app sent a message without
+   * learning its ID (Graph's sendMail) and the provider's copy arrives later.
+   */
+  async rekeyMessage(oldId: string, newId: string, raw: Uint8Array, meta: { threadId?: string; labels: string[] }, at: number): Promise<void> {
+    await this.db.run(`UPDATE message SET id = ?, provider_thread_id = COALESCE(?, provider_thread_id) WHERE id = ?`, [newId, meta.threadId ?? null, oldId]);
+    await this.db.run(`DELETE FROM raw_message WHERE id = ?`, [oldId]);
+    await this.putRaw(newId, raw, at, meta);
+    await this.setLabels(newId, meta.labels);
+  }
+
   /** Empties every derived table. The raw cache, cursors and the event log stay. */
   async resetDerived(): Promise<void> {
     for (const t of ['message', 'topic', 'conversation', 'membership_event', 'person']) await this.db.run(`DELETE FROM ${t}`);

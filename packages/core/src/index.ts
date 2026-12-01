@@ -27,5 +27,6 @@ export * from './provider.ts';
 export * from './sync.ts';
 export * from './gmail/sync.ts';
 export * from './gmail/provider.ts';
+export * from './microsoft/graph.ts';
 export * from './gmail/drive.ts';
 export * from './oauth/pkce.ts';
