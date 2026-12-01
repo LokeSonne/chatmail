@@ -67,6 +67,9 @@ export interface FileInfo {
   part: number;
 }
 
+/** Images larger than this show as a file card instead of a preview. */
+const MAX_PREVIEW_BYTES = 15 * 1024 * 1024;
+
 function checkSize(files: OutgoingAttachment[] | undefined) {
   const total = attachmentsSize(files);
   if (total > MAX_ATTACHMENT_BYTES) throw new Error(`Attachments total ${(total / 1024 / 1024).toFixed(1)} MB; the limit is 25 MB per email.`);
@@ -291,6 +294,29 @@ export class Backend {
       for (const a of m.attachments) if (!a.inline && a.part !== undefined) out.push({ name: a.filename, size: a.size, at: m.date, messageId: m.id, part: a.part });
     }
     return out.reverse();
+  }
+
+  private imageUrls = new Map<string, Promise<string | undefined>>();
+
+  /**
+   * A blob: URL for an image attachment, read from the cached raw mail and kept for
+   * the session. Undefined when the message is not downloaded or the file is too big
+   * to preview (the chat shows a file card instead).
+   */
+  imageUrl(messageId: string, part: number, size: number): Promise<string | undefined> {
+    if (size > MAX_PREVIEW_BYTES) return Promise.resolve(undefined);
+    const key = `${messageId}:${part}`;
+    let url = this.imageUrls.get(key);
+    if (!url) {
+      url = (async () => {
+        const raw = await this.store.raw(messageId);
+        if (!raw) return undefined;
+        const file = await extractAttachment(raw, part);
+        return URL.createObjectURL(new Blob([file.content as BlobPart], { type: file.mimeType }));
+      })().catch(() => undefined);
+      this.imageUrls.set(key, url);
+    }
+    return url;
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { OutgoingAttachment } from '@chatmail/core';
+import { useEffect, useState } from 'react';
 import { fileExt, formatSize, Icon } from './ui.tsx';
 
 /** Reads picked or dropped files into attachments ready to send. */
@@ -34,9 +35,7 @@ export function PendingFiles(props: { files: OutgoingAttachment[]; onRemove(inde
     <div className="pending-files">
       {props.files.map((f, i) => (
         <span key={`${f.filename}-${i}`} className="pending-file">
-          <span className="file-icon file-icon--small" aria-hidden="true">
-            {fileExt(f.filename)}
-          </span>
+          <PendingIcon file={f} />
           <span className="ellipsis">{f.filename}</span>
           <span className="meta">{formatSize(f.content.byteLength)}</span>
           <button className="pending-file__remove" aria-label={`Remove ${f.filename}`} onClick={() => props.onRemove(i)}>
@@ -65,5 +64,22 @@ export function AttachButton(props: { onFiles(files: OutgoingAttachment[]): void
         }}
       />
     </label>
+  );
+}
+
+/** A small thumbnail for an image waiting to be sent, else the file-type badge. */
+function PendingIcon({ file }: { file: OutgoingAttachment }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!/^image\//.test(file.mimeType)) return;
+    const u = URL.createObjectURL(new Blob([file.content as BlobPart], { type: file.mimeType }));
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  if (url) return <img className="pending-file__thumb" src={url} alt="" aria-hidden="true" />;
+  return (
+    <span className="file-icon file-icon--small" aria-hidden="true">
+      {fileExt(file.filename)}
+    </span>
   );
 }

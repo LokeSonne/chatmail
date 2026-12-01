@@ -1,6 +1,6 @@
 import type { SqlDriver } from './driver.ts';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
@@ -139,5 +139,6 @@ export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
   }
   await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(SCHEMA_VERSION)]);
   // 5: attachments record whether they are inline images, which needs re-parsing the raw cache.
-  return { fts, rebuild: from >= 2 && from <= 4 };
+  // 6: the inline-image rule changed (Apple Mail photos are attachments), so attachment flags are re-derived.
+  return { fts, rebuild: from >= 2 && from <= 5 };
 }

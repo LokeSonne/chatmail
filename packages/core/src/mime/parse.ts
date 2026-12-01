@@ -71,7 +71,7 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
       size: typeof a.content === 'string' ? a.content.length : (a.content as ArrayBuffer | undefined)?.byteLength ?? 0,
       ...(a.contentId ? { contentId: a.contentId } : {}),
       part,
-      inline: isInline(a as PostalAttachment),
+      inline: isInline(a as PostalAttachment, email.html),
     })),
   };
 }
@@ -79,9 +79,19 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
 type PostalAttachment = { disposition?: string | null; related?: boolean; contentId?: string; mimeType?: string };
 
 /** Inline = shown in the HTML body (cid: images, signature logos), not a file the sender attached. */
-function isInline(a: PostalAttachment): boolean {
-  if (a.disposition === 'attachment') return false;
-  return a.disposition === 'inline' || !!a.related || (!!a.contentId && !!a.mimeType?.startsWith('image/'));
+/**
+ * Inline = part of the body's layout, not a file someone attached: a part of
+ * multipart/related, or an image the HTML places with a `cid:` reference
+ * (signature logos, pasted screenshots).
+ *
+ * `Content-Disposition: inline` alone is not enough: iPhone and Apple Mail mark
+ * attached photos inline, and those must show as photos.
+ */
+function isInline(a: PostalAttachment, html: string | undefined): boolean {
+  if (a.related) return true;
+  if (!a.contentId) return false;
+  const cid = a.contentId.replace(/^<|>$/g, '');
+  return !!html && html.toLowerCase().includes(`cid:${cid.toLowerCase()}`);
 }
 
 function defaultName(mimeType: string | undefined, part: number): string {

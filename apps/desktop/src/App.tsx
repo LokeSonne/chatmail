@@ -288,6 +288,7 @@ export function App({ backend }: { backend: Backend }) {
               group={conversation.kind !== 'person' || open.people.length > 1}
               onToggleOriginal={(messageId, show) => void backend.log({ kind: 'trim.override', messageId, showOriginal: show })}
               onOpenAttachment={(messageId, part) => void act('Opening the attachment', backend.openAttachment(messageId, part))}
+              loadImage={(messageId, part, size) => backend.imageUrl(messageId, part, size)}
             />
             {open.topicId && (
               <Composer

@@ -1,6 +1,8 @@
 import { shortName, type TimelineItem } from '@chatmail/core';
 import { useEffect, useRef, useState } from 'react';
+import type { AttachmentMeta } from '@chatmail/core';
 import { FileCard } from './Attachments.tsx';
+import { ImageGrid, isPreviewable, Lightbox, type ImageView } from './Images.tsx';
 import { Avatar, formatTime, Icon } from './ui.tsx';
 
 function hiddenLabel(h: { quote: number; signature: number; footer: number }): string | undefined {
@@ -32,7 +34,40 @@ function MineBubble({ text }: { text: string }) {
   );
 }
 
-export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggleOriginal(messageId: string, show: boolean): void; onOpenAttachment(messageId: string, part: number): void }) {
+/** A message's attachments: images as previews, everything else (and images that cannot be previewed) as file cards. */
+function MessageAttachments(props: {
+  messageId: string;
+  attachments: AttachmentMeta[];
+  loadImage(messageId: string, part: number, size: number): Promise<string | undefined>;
+  onOpen(messageId: string, part: number): void;
+  onView(view: ImageView & { messageId: string }): void;
+}) {
+  const [failed, setFailed] = useState<Set<number>>(new Set());
+  const images = props.attachments.filter((a) => isPreviewable(a) && !failed.has(a.part!));
+  const files = props.attachments.filter((a) => !images.includes(a));
+  return (
+    <>
+      <ImageGrid
+        images={images}
+        load={(part, size) => props.loadImage(props.messageId, part, size)}
+        onView={(v) => props.onView({ ...v, messageId: props.messageId })}
+        onUnpreviewable={(part) => setFailed((f) => new Set(f).add(part))}
+      />
+      {files.map((a, i) => (
+        <FileCard key={i} name={a.filename} size={a.size} onOpen={() => a.part !== undefined && props.onOpen(props.messageId, a.part)} />
+      ))}
+    </>
+  );
+}
+
+export function Timeline(props: {
+  items: TimelineItem[];
+  group: boolean;
+  onToggleOriginal(messageId: string, show: boolean): void;
+  onOpenAttachment(messageId: string, part: number): void;
+  loadImage(messageId: string, part: number, size: number): Promise<string | undefined>;
+}) {
+  const [view, setView] = useState<ImageView & { messageId: string }>();
   const ref = useRef<HTMLDivElement>(null);
   const lastId = props.items[props.items.length - 1];
   // Open at the newest message, and follow new ones.
@@ -74,9 +109,7 @@ export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggl
           return (
             <div key={item.id} className="msg msg--mine">
               <MineBubble text={item.text} />
-              {item.attachments.map((a, i) => (
-                <FileCard key={i} name={a.filename} size={a.size} onOpen={() => a.part !== undefined && props.onOpenAttachment(item.id, a.part)} />
-              ))}
+              <MessageAttachments messageId={item.id} attachments={item.attachments} loadImage={props.loadImage} onOpen={props.onOpenAttachment} onView={setView} />
               <span className="meta">{formatTime(item.at)}</span>
             </div>
           );
@@ -90,9 +123,7 @@ export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggl
             <div className="msg__col">
               {showAuthor && props.group && <span className="msg__author">{item.from.name || item.from.address}</span>}
               {item.text.trim() && <div className="bubble bubble--theirs">{item.text}</div>}
-              {item.attachments.map((a, i) => (
-                <FileCard key={i} name={a.filename} size={a.size} onOpen={() => a.part !== undefined && props.onOpenAttachment(item.id, a.part)} />
-              ))}
+              <MessageAttachments messageId={item.id} attachments={item.attachments} loadImage={props.loadImage} onOpen={props.onOpenAttachment} onView={setView} />
               <div className="msg__foot">
                 <span className="meta">{formatTime(item.at)}</span>
                 {item.showsOriginal ? (
@@ -111,6 +142,13 @@ export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggl
           </div>
         );
       })}
+      {view && (
+        <Lightbox
+          view={view}
+          onClose={() => setView(undefined)}
+          onOpenFile={() => view.attachment.part !== undefined && props.onOpenAttachment(view.messageId, view.attachment.part)}
+        />
+      )}
     </div>
   );
 }

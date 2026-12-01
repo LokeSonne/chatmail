@@ -122,3 +122,42 @@ describe('file-only messages', () => {
     expect(c!.preview).toBe('You: plan.pdf and 1 more');
   });
 });
+
+describe('photos marked inline', () => {
+  const mixed = (parts: string[]) =>
+    [
+      'From: Sofie <sofie@g.com>',
+      `To: ${ME}`,
+      'Subject: Photos',
+      'Date: Mon, 1 Dec 2025 10:00:00 +0000',
+      'Message-ID: <p@g.com>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="b"',
+      '',
+      ...parts.flatMap((p) => ['--b', p]),
+      '--b--',
+      '',
+    ].join('\r\n');
+  const png = 'iVBORw0KGgo=';
+
+  it('treats an iPhone photo (disposition inline, no cid reference) as an attachment', async () => {
+    const raw = mixed([
+      'Content-Type: text/plain; charset=utf-8\r\n\r\nFrom the trip',
+      `Content-Type: image/jpeg; name="IMG_1234.jpeg"\r\nContent-Disposition: inline; filename="IMG_1234.jpeg"\r\nContent-Transfer-Encoding: base64\r\n\r\n${png}`,
+    ]);
+    const parsed = await parseMime(raw);
+    expect(parsed.attachments.map((a) => [a.filename, a.mimeType, a.inline])).toEqual([['IMG_1234.jpeg', 'image/jpeg', false]]);
+  });
+
+  it('still hides an image the HTML places with cid:, and parts of multipart/related', async () => {
+    const raw = mixed([
+      'Content-Type: text/html; charset=utf-8\r\n\r\n<p>Hi</p><img src="cid:Logo@G">',
+      `Content-Type: image/png; name="logo.png"\r\nContent-ID: <logo@g>\r\nContent-Transfer-Encoding: base64\r\n\r\n${png}`,
+      `Content-Type: image/png; name="unused.png"\r\nContent-ID: <other@g>\r\nContent-Transfer-Encoding: base64\r\n\r\n${png}`,
+    ]);
+    expect((await parseMime(raw)).attachments.map((a) => [a.filename, a.inline])).toEqual([
+      ['logo.png', true],
+      ['unused.png', false],
+    ]);
+  });
+});
