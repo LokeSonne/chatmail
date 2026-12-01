@@ -31,6 +31,7 @@ export interface ParseOptions {
   /** Provider message ID (e.g. Gmail's `id`). Defaults to the Message-ID header. */
   id?: string;
   providerThreadId?: string;
+  sentByUser?: boolean;
 }
 
 /** Parses raw RFC 822 bytes or text into the fields the pipeline uses. */
@@ -49,6 +50,7 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
   return {
     id: options.id ?? messageId,
     ...(options.providerThreadId ? { providerThreadId: options.providerThreadId } : {}),
+    ...(options.sentByUser ? { sentByUser: true } : {}),
     messageId,
     ...(inReplyTo ? { inReplyTo } : {}),
     references,

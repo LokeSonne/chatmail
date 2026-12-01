@@ -50,6 +50,8 @@ pnpm --filter @chatmail/desktop tauri dev
 
 Sign-in opens your browser, and the app catches the redirect on a loopback port. Tokens are stored in the OS keychain, and mail is stored in a local SQLite file.
 
+The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours.
+
 ## Design tokens
 
 Every colour, size and font in the UI comes from `packages/tokens/src/tokens.ts`:
@@ -93,11 +95,12 @@ Phase 1 foundation:
 - [x] Core pipeline, event log, decision sync, encrypted segments
 - [x] SQLite schema with FTS5 search, and a LIKE fallback where FTS5 is missing
 - [x] Gmail client and sync (initial and incremental), Drive app folder, PKCE sign-in
-- [x] Desktop UI: chats, feeds, timeline, composer, topic picker, new topics, Bcc warning, full email writer
+- [x] Desktop UI: chats, feeds, timeline, composer, topic picker, new topics, Bcc warning, full email writer, new message, Move to Chats/Feeds
 - [x] Tauri shell: SQL plugin, loopback OAuth, OS keychain
 - [ ] Wire the event-log sync (Drive) into the desktop app, including the passphrase setup flow
 - [ ] Merge, split and rename topics from the UI (the events and view support merge and rename already)
 - [ ] Done (archive), snooze, and marking as read in the UI
 - [ ] Train and ship the feed and line ONNX models
 - [ ] Attachments: download and send
+- [ ] Fetch mail older than the first-sync window
 - [ ] Mobile app (Expo), doorbell server, Microsoft Graph

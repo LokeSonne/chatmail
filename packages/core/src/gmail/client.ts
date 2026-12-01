@@ -49,6 +49,12 @@ export class GmailClient {
     return this.get('/profile', GMAIL_COST.profile);
   }
 
+  /** The user's own addresses: the account address and every "Send mail as" alias. */
+  async sendAs(): Promise<string[]> {
+    const res = await this.get('/settings/sendAs', GMAIL_COST.profile);
+    return (res.sendAs ?? []).map((a: { sendAsEmail: string }) => a.sendAsEmail.toLowerCase());
+  }
+
   /** One page of message IDs, newest first. `query` uses Gmail search syntax, e.g. `newer_than:90d`. */
   async listMessages(query: string, pageToken?: string, maxResults = 100): Promise<{ messages: GmailMessageRef[]; nextPageToken?: string }> {
     const params = new URLSearchParams({ q: query, maxResults: String(maxResults) });

@@ -4,6 +4,7 @@ import type { Backend, TopicInfo } from './backend/backend.ts';
 import { Composer } from './components/Composer.tsx';
 import { ConversationList } from './components/ConversationList.tsx';
 import { Details } from './components/Details.tsx';
+import { NewMessage } from './components/NewMessage.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { Avatar, Icon } from './components/ui.tsx';
 
@@ -29,6 +30,7 @@ export function App({ backend }: { backend: Backend }) {
   const [syncing, setSyncing] = useState<string>();
   const [notice, setNotice] = useState<string | undefined>(backend.notice);
   const [signingIn, setSigningIn] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [version, setVersion] = useState(0);
   const [stats, setStats] = useState<Awaited<ReturnType<Backend['stats']>>>();
 
@@ -83,8 +85,18 @@ export function App({ backend }: { backend: Backend }) {
     }
   }
 
+  // No push yet (the doorbell server is phase 2): check for new mail on start, every minute, and when the window gets focus.
+  // An incremental check costs 2 Gmail quota units.
   useEffect(() => {
-    if (!backend.account.demo) void sync();
+    if (backend.account.demo) return;
+    void sync();
+    const every = setInterval(() => void sync(), 60_000);
+    const onFocus = () => void sync();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(every);
+      window.removeEventListener('focus', onFocus);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend]);
 
@@ -142,7 +154,23 @@ export function App({ backend }: { backend: Backend }) {
         </div>
       )}
 
+      {composing && (
+        <NewMessage
+          onClose={() => setComposing(false)}
+          onSend={async (mail) => {
+            const key = await backend.sendNew(mail);
+            // Refresh the list first, or the selection resets because the new chat is not in it yet.
+            setAll(await backend.conversations());
+            setComposing(false);
+            setBox('chats');
+            setQuery('');
+            setSelected(key);
+          }}
+        />
+      )}
+
       <ConversationList
+        onCompose={() => setComposing(true)}
         title={box === 'chats' ? 'Chats' : 'Feeds'}
         items={items}
         selected={selected}

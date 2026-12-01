@@ -160,6 +160,13 @@ a {
   gap: var(--cm-space-3);
 }
 
+.list__titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cm-space-3);
+}
+
 .list__title {
   margin: 0;
   font-family: var(--cm-font-display);
@@ -773,6 +780,10 @@ a {
   display: grid;
   place-items: center;
   padding: var(--cm-space-6);
+}
+
+.overlay--app {
+  position: fixed;
 }
 
 .writer {

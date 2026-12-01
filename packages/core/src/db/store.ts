@@ -336,8 +336,38 @@ export class Store {
 
   // ── Raw mail and cursors ───────────────────────────────────────────────────
 
-  async putRaw(id: string, mime: Uint8Array, at: number): Promise<void> {
-    await this.db.run(`INSERT OR REPLACE INTO raw_message (id, mime_b64, fetched_at) VALUES (?, ?, ?)`, [id, base64(mime), at]);
+  async putRaw(id: string, mime: Uint8Array, at: number, meta: { threadId?: string; labels?: string[] } = {}): Promise<void> {
+    await this.db.run(`INSERT OR REPLACE INTO raw_message (id, mime_b64, fetched_at, thread_id, labels_json) VALUES (?, ?, ?, ?, ?)`, [
+      id,
+      base64(mime),
+      at,
+      meta.threadId ?? null,
+      JSON.stringify(meta.labels ?? []),
+    ]);
+  }
+
+  async rawMeta(id: string): Promise<{ threadId?: string; labels: string[] } | undefined> {
+    const r = await first<{ thread_id: string | null; labels_json: string }>(this.db, `SELECT thread_id, labels_json FROM raw_message WHERE id = ?`, [id]);
+    return r && { ...(r.thread_id ? { threadId: r.thread_id } : {}), labels: JSON.parse(r.labels_json) };
+  }
+
+  async rawEntries(): Promise<{ id: string; threadId?: string; labels: string[] }[]> {
+    const rows = await this.db.all<{ id: string; thread_id: string | null; labels_json: string }>(`SELECT id, thread_id, labels_json FROM raw_message`);
+    return rows.map((r) => ({ id: r.id, ...(r.thread_id ? { threadId: r.thread_id } : {}), labels: JSON.parse(r.labels_json) }));
+  }
+
+  /** Empties every derived table. The raw cache, cursors and the event log stay. */
+  async resetDerived(): Promise<void> {
+    for (const t of ['message', 'topic', 'conversation', 'membership_event', 'person']) await this.db.run(`DELETE FROM ${t}`);
+    if (this.capabilities.fts) await this.db.run(`INSERT INTO message_fts (message_fts) VALUES ('delete-all')`);
+  }
+
+  async getMeta(key: string): Promise<string | undefined> {
+    return (await first<{ value: string }>(this.db, `SELECT value FROM meta WHERE key = ?`, [key]))?.value;
+  }
+
+  async setMeta(key: string, value: string): Promise<void> {
+    await this.db.run(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [key, value]);
   }
 
   async raw(id: string): Promise<Uint8Array | undefined> {

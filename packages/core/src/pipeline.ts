@@ -36,7 +36,15 @@ export interface ProcessResult {
 const uuid = () => globalThis.crypto.randomUUID();
 
 /** Runs the pipeline on raw MIME. See `processMessage`. */
-export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext, ids: { id?: string; providerThreadId?: string } = {}): Promise<ProcessResult> {
+export interface RawMeta {
+  id?: string;
+  providerThreadId?: string;
+  /** Provider labels, e.g. Gmail's INBOX, SENT. */
+  labels?: string[];
+}
+
+export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext, meta: RawMeta = {}): Promise<ProcessResult> {
+  const ids = { ...(meta.id ? { id: meta.id } : {}), ...(meta.providerThreadId ? { providerThreadId: meta.providerThreadId } : {}), sentByUser: !!meta.labels?.includes('SENT') };
   const parsed = await parseMime(raw, ids);
   // Never store a message that parsed to nothing: it means the bytes were damaged on the way.
   if (!('from' in parsed.headers) && !('date' in parsed.headers) && !('message-id' in parsed.headers)) {
@@ -44,7 +52,7 @@ export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext,
   }
   if (parsed.id && !(await ctx.store.hasMessage(parsed.id))) {
     const bytes = typeof raw === 'string' ? new TextEncoder().encode(raw) : raw;
-    await ctx.store.putRaw(parsed.id, bytes, (ctx.now ?? Date.now)());
+    await ctx.store.putRaw(parsed.id, bytes, (ctx.now ?? Date.now)(), { ...(meta.providerThreadId ? { threadId: meta.providerThreadId } : {}), ...(meta.labels ? { labels: meta.labels } : {}) });
   }
   return processMessage(parsed, ctx);
 }
@@ -57,7 +65,9 @@ export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext,
  * device decides, marks the result provisional and logs a decision event.
  */
 export async function processMessage(message: ParsedMessage, ctx: PipelineContext): Promise<ProcessResult> {
-  const { store, self } = ctx;
+  const { store } = ctx;
+  // Mail the provider marks as sent is the user's, even from an address we did not know (a Send-as alias).
+  const self: ReadonlySet<string> = message.sentByUser && !isSelf(message.from, ctx.self) ? new Set([...ctx.self, message.from.address]) : ctx.self;
   const now = ctx.now ?? Date.now;
   const newId = ctx.newId ?? uuid;
 
@@ -217,4 +227,23 @@ export async function ingestRemoteEvents(store: Store, events: import('./events/
     changed.add(e.messageId);
   }
   return [...changed];
+}
+
+/**
+ * Rebuilds every chat from the raw mail cache, e.g. after the user's own
+ * addresses changed. Decisions already in the log are reused, so feeds and
+ * trimming stay as they were; user edits are untouched.
+ */
+export async function rebuildFromRaw(ctx: PipelineContext): Promise<number> {
+  await ctx.store.resetDerived();
+  const entries = await ctx.store.rawEntries();
+  const parsed: { meta: RawMeta; raw: Uint8Array; date: number }[] = [];
+  for (const e of entries) {
+    const raw = (await ctx.store.raw(e.id))!;
+    const m = await parseMime(raw, { id: e.id });
+    parsed.push({ meta: { id: e.id, ...(e.threadId ? { providerThreadId: e.threadId } : {}), labels: e.labels }, raw, date: m.date });
+  }
+  parsed.sort((a, b) => a.date - b.date || (a.meta.id! < b.meta.id! ? -1 : 1));
+  for (const p of parsed) await processRaw(p.raw, ctx, p.meta);
+  return parsed.length;
 }

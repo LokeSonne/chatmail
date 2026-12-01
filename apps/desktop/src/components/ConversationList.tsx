@@ -9,13 +9,21 @@ export function ConversationList(props: {
   query: string;
   onQuery(q: string): void;
   onSelect(key: string): void;
+  onCompose?(): void;
   /** Shown instead of the default text when the list is empty and there is no search. */
   empty?: React.ReactNode;
 }) {
   return (
     <section className="list" aria-label="Conversations">
       <div className="list__head">
-        <h1 className="list__title">{props.title}</h1>
+        <div className="list__titlebar">
+          <h1 className="list__title">{props.title}</h1>
+          {props.onCompose && (
+            <button className="icon-button icon-button--outline" aria-label="New message" title="New message" onClick={props.onCompose}>
+              <Icon name="compose" />
+            </button>
+          )}
+        </div>
         <label className="search">
           <Icon name="search" size={16} />
           <span className="sr-only">Search mail</span>

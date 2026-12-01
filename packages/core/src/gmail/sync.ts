@@ -52,7 +52,7 @@ async function fetchAndProcess(gmail: GmailClient, ctx: PipelineContext, refs: {
     if (await store.hasMessage(ref.id)) continue;
     if (!(await store.raw(ref.id))) {
       const m = await gmail.getRaw(ref.id);
-      await store.putRaw(m.id, m.raw, (ctx.now ?? Date.now)());
+      await store.putRaw(m.id, m.raw, (ctx.now ?? Date.now)(), { threadId: m.threadId, labels: m.labelIds });
       fetched++;
       opts.onProgress?.({ fetched, phase });
     }
@@ -61,7 +61,8 @@ async function fetchAndProcess(gmail: GmailClient, ctx: PipelineContext, refs: {
   const results: ProcessResult[] = [];
   for (const ref of pending.reverse()) {
     const raw = (await store.raw(ref.id))!;
-    results.push(await processRaw(raw, ctx, { id: ref.id, providerThreadId: ref.threadId }));
+    const meta = await store.rawMeta(ref.id);
+    results.push(await processRaw(raw, ctx, { id: ref.id, providerThreadId: ref.threadId, labels: meta?.labels ?? [] }));
   }
   return results;
 }

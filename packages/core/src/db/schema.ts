@@ -1,6 +1,6 @@
 import type { SqlDriver } from './driver.ts';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /**
  * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 -- Provider data
 -- Raw MIME as base64 text: SQLite drivers disagree on BLOBs (the Tauri plugin stores byte arrays as JSON text).
-CREATE TABLE IF NOT EXISTS raw_message (id TEXT PRIMARY KEY, mime_b64 TEXT NOT NULL, fetched_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS raw_message (id TEXT PRIMARY KEY, mime_b64 TEXT NOT NULL, fetched_at INTEGER NOT NULL, thread_id TEXT, labels_json TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS sync_cursor (account TEXT PRIMARY KEY, cursor TEXT NOT NULL);
 
 -- Derived
@@ -106,6 +106,9 @@ const V1_TO_V2 = [
   "DELETE FROM event WHERE kind = 'decision'",
 ];
 
+/** Version 3 keeps the provider's thread ID and labels with the raw mail, so chats can be rebuilt from the cache alone. */
+const V2_TO_V3 = ['ALTER TABLE raw_message ADD COLUMN thread_id TEXT', "ALTER TABLE raw_message ADD COLUMN labels_json TEXT NOT NULL DEFAULT '[]'"];
+
 async function currentVersion(db: SqlDriver): Promise<number> {
   try {
     const row = (await db.all<{ value: string }>(`SELECT value FROM meta WHERE key = 'schema_version'`))[0];
@@ -118,6 +121,7 @@ async function currentVersion(db: SqlDriver): Promise<number> {
 export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
   const from = await currentVersion(db);
   if (from === 1) for (const stmt of V1_TO_V2) await db.exec(stmt);
+  if (from === 2) for (const stmt of V2_TO_V3) await db.exec(stmt);
   await db.exec(SCHEMA);
   let fts = true;
   try {

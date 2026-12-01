@@ -9,6 +9,7 @@ import {
   listConversations,
   materialize,
   processRaw,
+  rebuildFromRaw,
   refresh,
   replyDefaults,
   replySubject,
@@ -237,9 +238,31 @@ export class Backend {
         : {}),
     });
     let providerId: string | undefined;
-    if (this.gmail) providerId = (await this.gmail.send(mime, startsNewTopic ? undefined : last?.providerThreadId)).id;
-    await processRaw(mime, this.ctx, providerId ? { id: providerId } : {});
+    let threadId: string | undefined;
+    if (this.gmail) {
+      const sent = await this.gmail.send(mime, startsNewTopic ? undefined : last?.providerThreadId);
+      providerId = sent.id;
+      threadId = sent.threadId;
+    }
+    await processRaw(mime, this.ctx, { ...(providerId ? { id: providerId } : {}), ...(threadId ? { providerThreadId: threadId } : {}), labels: ['SENT'] });
     await this.changed();
+  }
+
+  /** Starts a new conversation: a fresh email with its own subject. Returns the chat it landed in. */
+  async sendNew(mail: { to: Address[]; cc: Address[]; subject: string; text: string }): Promise<string> {
+    if (mail.to.length === 0) throw new Error('Add at least one recipient.');
+    if (!mail.subject.trim()) throw new Error('Add a subject: it becomes the topic name.');
+    const mime = buildMime({ from: addr(this.account.address), to: mail.to, cc: mail.cc, subject: mail.subject.trim(), text: mail.text });
+    let providerId: string | undefined;
+    let threadId: string | undefined;
+    if (this.gmail) {
+      const sent = await this.gmail.send(mime);
+      providerId = sent.id;
+      threadId = sent.threadId;
+    }
+    const result = await processRaw(mime, this.ctx, { ...(providerId ? { id: providerId } : {}), ...(threadId ? { providerThreadId: threadId } : {}), labels: ['SENT'] });
+    await this.changed();
+    return result.conversationKey;
   }
 
   // ── Account ───────────────────────────────────────────────────────────────
@@ -290,10 +313,36 @@ export class Backend {
    * Syncs with Gmail. Only one sync runs at a time: a second call while one is
    * running joins it, so the user's Gmail quota is never spent twice.
    */
+  private aliasesChecked = false;
+
+  /**
+   * Learns the user's own addresses (Gmail "Send mail as" aliases) once per session.
+   * If they changed since the chats were built, rebuilds the chats from the raw cache,
+   * so mail sent from an alias shows as the user's and not as a Bcc from someone else.
+   */
+  private async checkAliases(): Promise<void> {
+    if (this.aliasesChecked || !this.gmail) return;
+    this.aliasesChecked = true;
+    let aliases: string[] = [];
+    try {
+      aliases = await this.gmail.sendAs();
+    } catch {
+      // Keep going with the account address; SENT labels still identify the user's mail.
+    }
+    const self = [...new Set([this.account.address, ...aliases])].sort();
+    this.ctx = { ...this.ctx, self: new Set(self) };
+    const saved = await this.store.getMeta('self_addresses');
+    if (saved !== JSON.stringify(self)) {
+      if ((await this.store.stats()).messages > 0) await rebuildFromRaw(this.ctx);
+      await this.store.setMeta('self_addresses', JSON.stringify(self));
+    }
+  }
+
   sync(onProgress?: (fetched: number) => void): Promise<void> {
     if (!this.gmail) return Promise.resolve();
     this.running ??= (async () => {
       try {
+        await this.checkAliases();
         await syncGmail(this.gmail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
       } finally {
         this.running = undefined;

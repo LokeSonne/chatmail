@@ -10,6 +10,8 @@ export interface ParsedMessage {
   id: string;
   /** Provider thread ID, when the provider has one (Gmail does). */
   providerThreadId?: string;
+  /** The provider says the user sent this (Gmail's SENT label), whatever address it was sent from. */
+  sentByUser?: boolean;
   /** RFC 5322 Message-ID without angle brackets, lower-cased. */
   messageId: string;
   inReplyTo?: string;
