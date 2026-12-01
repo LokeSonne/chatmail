@@ -114,8 +114,23 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_http::init())
         .manage(OAuthListeners::default())
         .invoke_handler(tauri::generate_handler![oauth_listen, oauth_wait, keychain_get, keychain_set])
         .run(tauri::generate_context!())
         .expect("error while running Chatmail");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Needs a real OS keychain (Keychain, Credential Manager, or Secret Service).
+    #[test]
+    #[ignore]
+    fn keychain_round_trip() {
+        let key = format!("test-{}", std::process::id());
+        keychain_set(key.clone(), "hello".into()).expect("set");
+        assert_eq!(keychain_get(key).expect("get"), Some("hello".to_string()));
+    }
 }

@@ -61,7 +61,22 @@ function deviceId(): string {
 
 const GOOGLE_CLIENT_ID = import.meta.env['VITE_GOOGLE_CLIENT_ID'] as string | undefined;
 const GOOGLE_CLIENT_SECRET = import.meta.env['VITE_GOOGLE_CLIENT_SECRET'] as string | undefined;
-const fetchImpl = ((...args: Parameters<typeof fetch>) => fetch(...args)) as unknown as FetchLike;
+/**
+ * In the desktop app, Google requests go through Tauri's HTTP plugin (Rust), so the
+ * webview's cross-origin rules never apply. In a plain browser, the normal fetch.
+ */
+const fetchImpl: FetchLike = async (url, init) => {
+  if (isTauri()) {
+    const { fetch: tauriFetch } = await import('@tauri-apps/plugin-http');
+    return tauriFetch(url, init as RequestInit) as never;
+  }
+  return fetch(url, init as RequestInit) as never;
+};
+
+/** Keychain entries. Only small values: Windows Credential Manager caps a secret at 2.5 KB. */
+const KEY_ACCOUNT = 'account';
+const KEY_REFRESH = 'google.refresh';
+const KEY_LEGACY_TOKENS = 'google.tokens';
 
 /**
  * Everything the UI needs, on top of @chatmail/core. One instance per app window.
@@ -80,7 +95,12 @@ export class Backend {
 
   static async create(): Promise<Backend> {
     // Signed in: the persistent database. Otherwise: demo mail in memory, so it never mixes with real mail.
-    const savedAccount = isTauri() ? await keychainGet('account') : null;
+    let savedAccount = isTauri() ? await keychainGet(KEY_ACCOUNT) : null;
+    let notice: string | undefined;
+    if (savedAccount && !(await Backend.savedRefreshToken())) {
+      notice = `Signed in as ${savedAccount}, but the saved sign-in is missing from the system keychain. Sign in again.`;
+      savedAccount = null;
+    }
     const driver = savedAccount ? await TauriSqlDriver.open() : await SqlJsDriver.create();
     const store = await Store.open(driver);
     const id = deviceId();
@@ -88,8 +108,20 @@ export class Backend {
     const backend = new Backend(store, { store, self: new Set([address]), deviceId: id }, { address, demo: !savedAccount });
     if (savedAccount) await backend.connectGmail(savedAccount);
     else if ((await store.conversations()).length === 0) await backend.loadDemo();
+    backend.notice = notice;
     await backend.refreshState();
     return backend;
+  }
+
+  /** A problem the UI should show, e.g. a sign-in that could not be restored. */
+  notice: string | undefined;
+
+  private static async savedRefreshToken(): Promise<string | undefined> {
+    const refreshToken = await keychainGet(KEY_REFRESH);
+    if (refreshToken) return refreshToken;
+    // Builds before this fix stored the whole token set.
+    const legacy = await keychainGet(KEY_LEGACY_TOKENS);
+    return legacy ? (JSON.parse(legacy) as TokenSet).refreshToken : undefined;
   }
 
   get self(): ReadonlySet<string> {
@@ -207,21 +239,33 @@ export class Backend {
     const state = crypto.randomUUID();
     const { code, redirectUri, state: returned } = await loopbackSignIn((redirectUri) => authorizationUrl({ clientId: GOOGLE_CLIENT_ID, redirectUri, challenge: pkce.challenge, state }));
     if (returned !== state) throw new Error('Sign-in state mismatch.');
-    const tokens = await exchangeCode(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), code, verifier: pkce.verifier, redirectUri });
-    await keychainSet('google.tokens', JSON.stringify(tokens));
-    const profile = await new GmailClient(async () => tokens.accessToken, fetchImpl).profile();
-    await keychainSet('account', profile.emailAddress.toLowerCase());
+    const tokens = await step('Exchanging the sign-in code with Google', () =>
+      exchangeCode(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), code, verifier: pkce.verifier, redirectUri }),
+    );
+    if (!tokens.refreshToken) throw new Error('Google did not return a refresh token. Remove Chatmail from your Google account’s third-party access and sign in again.');
+    const profile = await step('Reading your Gmail profile', () => new GmailClient(async () => tokens.accessToken, fetchImpl).profile());
+    const address = profile.emailAddress.toLowerCase();
+    await step('Saving the sign-in to the system keychain', async () => {
+      await keychainSet(KEY_REFRESH, tokens.refreshToken!);
+      await keychainSet(KEY_ACCOUNT, address);
+      if ((await keychainGet(KEY_ACCOUNT)) !== address || (await keychainGet(KEY_REFRESH)) !== tokens.refreshToken) {
+        throw new Error('the keychain did not return what was saved');
+      }
+    });
     // Reopen on the persistent database; the app syncs on start.
     location.reload();
   }
 
   private async connectGmail(address: string) {
-    const saved = await keychainGet('google.tokens');
-    if (!saved || !GOOGLE_CLIENT_ID) return;
+    const refreshToken = await Backend.savedRefreshToken();
+    if (!refreshToken || !GOOGLE_CLIENT_ID) return;
+    // Access tokens live in memory only; the first request refreshes one.
     const token = tokenProvider(
-      JSON.parse(saved) as TokenSet,
-      (refreshToken) => refresh(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), refreshToken }),
-      (t) => void keychainSet('google.tokens', JSON.stringify(t)),
+      { accessToken: '', refreshToken, expiresAt: 0 },
+      (rt) => refresh(fetchImpl, { clientId: GOOGLE_CLIENT_ID, ...(GOOGLE_CLIENT_SECRET ? { clientSecret: GOOGLE_CLIENT_SECRET } : {}), refreshToken: rt }),
+      (t) => {
+        if (t.refreshToken && t.refreshToken !== refreshToken) void keychainSet(KEY_REFRESH, t.refreshToken);
+      },
     );
     this.gmail = new GmailClient(token, fetchImpl);
     this.account = { address, demo: false };
@@ -232,5 +276,14 @@ export class Backend {
     if (!this.gmail) return;
     await syncGmail(this.gmail, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
     await this.changed();
+  }
+}
+
+/** Runs one sign-in step and names it in the error, so failures say where they happened. */
+async function step<T>(what: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    throw new Error(`${what} failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 }

@@ -27,6 +27,8 @@ export function App({ backend }: { backend: Backend }) {
   const [matches, setMatches] = useState<Set<string>>();
   const [topicChoice, setTopicChoice] = useState<Record<string, string>>({});
   const [syncing, setSyncing] = useState<string>();
+  const [notice, setNotice] = useState<string | undefined>(backend.notice);
+  const [signingIn, setSigningIn] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => backend.onChange(() => setVersion((v) => v + 1)), [backend]);
@@ -71,6 +73,9 @@ export function App({ backend }: { backend: Backend }) {
     setSyncing('Syncing…');
     try {
       await backend.sync((n) => setSyncing(`Fetched ${n}`));
+      setNotice(undefined);
+    } catch (e) {
+      setNotice(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSyncing(undefined);
     }
@@ -104,15 +109,36 @@ export function App({ backend }: { backend: Backend }) {
           </button>
         )}
         {backend.account.demo && backend.canSignIn && (
-          <button className="rail__item" onClick={() => void backend.signIn().catch((e) => alert(String(e)))}>
+          <button
+            className="rail__item"
+            disabled={signingIn}
+            title={signingIn ? 'Finish signing in in your browser' : 'Sign in with Google'}
+            onClick={() => {
+              setSigningIn(true);
+              setNotice(undefined);
+              backend
+                .signIn()
+                .catch((e: unknown) => setNotice(`Sign-in failed. ${e instanceof Error ? e.message : String(e)}`))
+                .finally(() => setSigningIn(false));
+            }}
+          >
             <Icon name="plus" size={20} />
-            Sign in
+            {signingIn ? '…' : 'Sign in'}
           </button>
         )}
         <div title={backend.account.address}>
           <Avatar person={{ name: '', address: backend.account.address }} size="sm" />
         </div>
       </nav>
+
+      {notice && (
+        <div className="notice" role="alert">
+          <span>{notice}</span>
+          <button className="link-button" onClick={() => setNotice(undefined)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <ConversationList title={box === 'chats' ? 'Chats' : 'Feeds'} items={items} selected={selected} query={query} onQuery={setQuery} onSelect={setSelected} />
 

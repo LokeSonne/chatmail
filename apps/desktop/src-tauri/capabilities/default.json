@@ -2,6 +2,30 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the main window",
-  "windows": ["main"],
-  "permissions": ["core:default", "sql:default", "sql:allow-execute", "sql:allow-select", "sql:allow-load", "opener:default", "opener:allow-open-url"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "sql:default",
+    "sql:allow-execute",
+    "sql:allow-select",
+    "sql:allow-load",
+    "opener:default",
+    "opener:allow-open-url",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://oauth2.googleapis.com/*"
+        },
+        {
+          "url": "https://gmail.googleapis.com/*"
+        },
+        {
+          "url": "https://www.googleapis.com/*"
+        }
+      ]
+    }
+  ]
 }

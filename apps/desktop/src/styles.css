@@ -913,6 +913,32 @@ a {
   font-size: var(--cm-font-size-sm);
 }
 
+/* ── Notices ────────────────────────────────────────────────────────────── */
+
+.notice {
+  position: fixed;
+  left: 50%;
+  bottom: var(--cm-space-6);
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: min(640px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cm-space-3);
+  padding: var(--cm-space-3) var(--cm-space-4);
+  border-radius: var(--cm-radius-lg);
+  background: var(--cm-color-warning-soft);
+  border: 1px solid var(--cm-color-warning-border);
+  color: var(--cm-color-warning-text);
+  font-size: var(--cm-font-size-md);
+  box-shadow: var(--cm-shadow-md);
+}
+
+.notice .link-button {
+  flex: 0 0 auto;
+  font-size: var(--cm-font-size-md);
+}
+
 /* ── Narrow windows ─────────────────────────────────────────────────────── */
 
 @media (max-width: 1100px) {
