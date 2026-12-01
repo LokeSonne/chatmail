@@ -695,11 +695,19 @@ a {
   display: inline-flex;
   align-items: center;
   gap: var(--cm-space-2);
-  max-width: 280px;
+  max-width: 420px;
   padding: var(--cm-space-1) var(--cm-space-1) var(--cm-space-1) var(--cm-space-2);
   border-radius: var(--cm-radius-md);
   border: 1px solid var(--cm-color-border);
   background: var(--cm-color-surface-sunken);
+  font-size: var(--cm-font-size-sm);
+}
+
+.pending-file__resized {
+  white-space: nowrap;
+}
+
+.pending-file__resized .link-button {
   font-size: var(--cm-font-size-sm);
 }
 

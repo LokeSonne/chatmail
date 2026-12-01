@@ -1,17 +1,25 @@
 import type { OutgoingAttachment } from '@chatmail/core';
 import { useEffect, useState } from 'react';
 import { convertHeicForSending } from '../heic/convert.ts';
+import { shrinkForSending, type PendingFile } from '../media/shrink.ts';
+
+export type { PendingFile };
 import { fileExt, formatSize, Icon } from './ui.tsx';
 
-/** Reads picked or dropped files into attachments ready to send. HEIC photos become JPEG. */
-export async function readFiles(files: FileList | File[]): Promise<OutgoingAttachment[]> {
+/**
+ * Reads picked or dropped files into attachments ready to send.
+ * HEIC photos become JPEG, and large photos are shrunk to chat size (the original is kept, see PendingFile).
+ */
+export async function readFiles(files: FileList | File[]): Promise<PendingFile[]> {
   return Promise.all(
     Array.from(files).map(async (f) =>
-      convertHeicForSending({
-        filename: f.name,
-        mimeType: f.type || 'application/octet-stream',
-        content: new Uint8Array(await f.arrayBuffer()),
-      }),
+      shrinkForSending(
+        await convertHeicForSending({
+          filename: f.name,
+          mimeType: f.type || 'application/octet-stream',
+          content: new Uint8Array(await f.arrayBuffer()),
+        }),
+      ),
     ),
   );
 }
@@ -31,8 +39,8 @@ export function FileCard(props: { name: string; size: number; onOpen(): void; co
   );
 }
 
-/** Files waiting to be sent, each removable. */
-export function PendingFiles(props: { files: OutgoingAttachment[]; onRemove(index: number): void }) {
+/** Files waiting to be sent, each removable. Shrunk photos show both sizes and can be swapped for the original. */
+export function PendingFiles(props: { files: PendingFile[]; onRemove(index: number): void; onUseOriginal(index: number): void }) {
   if (props.files.length === 0) return null;
   return (
     <div className="pending-files">
@@ -40,7 +48,16 @@ export function PendingFiles(props: { files: OutgoingAttachment[]; onRemove(inde
         <span key={`${f.filename}-${i}`} className="pending-file">
           <PendingIcon file={f} />
           <span className="ellipsis">{f.filename}</span>
-          <span className="meta">{formatSize(f.content.byteLength)}</span>
+          {f.original ? (
+            <span className="meta pending-file__resized" title="Shrunk to at most 2560 px for sending">
+              {formatSize(f.original.content.byteLength)} → {formatSize(f.content.byteLength)}{' '}
+              <button className="link-button" onClick={() => props.onUseOriginal(i)}>
+                Use original
+              </button>
+            </span>
+          ) : (
+            <span className="meta">{formatSize(f.content.byteLength)}</span>
+          )}
           <button className="pending-file__remove" aria-label={`Remove ${f.filename}`} onClick={() => props.onRemove(i)}>
             ×
           </button>
@@ -51,7 +68,7 @@ export function PendingFiles(props: { files: OutgoingAttachment[]; onRemove(inde
 }
 
 /** A paperclip button backed by a hidden file input. */
-export function AttachButton(props: { onFiles(files: OutgoingAttachment[]): void; className?: string }) {
+export function AttachButton(props: { onFiles(files: PendingFile[]): void; className?: string }) {
   return (
     <label className={props.className ?? 'icon-button'} title="Attach files" style={{ cursor: 'pointer' }}>
       <span className="sr-only">Attach files</span>

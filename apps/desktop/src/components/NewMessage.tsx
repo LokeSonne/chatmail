@@ -1,5 +1,5 @@
 import { addr, type Address, type OutgoingAttachment } from '@chatmail/core';
-import { AttachButton, PendingFiles, readFiles } from './Attachments.tsx';
+import { AttachButton, PendingFiles, readFiles, type PendingFile } from './Attachments.tsx';
 import { useState } from 'react';
 import { Icon } from './ui.tsx';
 
@@ -23,7 +23,7 @@ export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
-  const [files, setFiles] = useState<OutgoingAttachment[]>([]);
+  const [files, setFiles] = useState<PendingFile[]>([]);
 
   async function send() {
     const t = parseRecipients(to);
@@ -87,7 +87,11 @@ export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[
         </label>
         {files.length > 0 && (
           <div className="writer__files">
-            <PendingFiles files={files} onRemove={(i) => setFiles((f) => f.filter((_, j) => j !== i))} />
+            <PendingFiles
+              files={files}
+              onRemove={(i) => setFiles((f) => f.filter((_, j) => j !== i))}
+              onUseOriginal={(i) => setFiles((f) => f.map((x, j) => (j === i && x.original ? x.original : x)))}
+            />
           </div>
         )}
         <div className="writer__foot">

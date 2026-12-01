@@ -66,9 +66,11 @@ Sign-in opens your browser, and the app catches the redirect on a loopback port.
 
 The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours. On Microsoft accounts, mail in Sent Items counts as yours.
 
-**Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Chatmail is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once); larger attachments need Graph upload sessions, which are not built yet.
+**Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Chatmail is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once). Photos are shrunk before sending (see below), so most fit; larger files need Graph upload sessions, which are not built yet (see *Sending large files from Microsoft accounts* under Status).
 
-**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. Attached images show as previews in the chat (click for a full view); other files show as cards. HEIC photos (iPhone) display natively on macOS; on Windows and Linux they are converted to JPEG for viewing, and attached HEIC photos are sent as JPEG so every recipient can open them. Open still saves the original file. Signature logos and other images placed inside the email's text are left out. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
+**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. **Photos are sent at chat size.** Attached JPEG, PNG and WebP images larger than 2560 px on the longest side, or over 2 MB, are resized to at most 2560 px (JPEG quality 85; PNG screenshots stay PNG when small enough). The file chip shows both sizes, and *Use original* sends the untouched file instead. Re-encoding also drops photo metadata such as location. GIFs and SVGs are never changed.
+
+Attached images show as previews in the chat (click for a full view); other files show as cards. HEIC photos (iPhone) display natively on macOS; on Windows and Linux they are converted to JPEG for viewing, and attached HEIC photos are sent as JPEG so every recipient can open them. Open still saves the original file. Signature logos and other images placed inside the email's text are left out. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
 
 ## Design tokens
 
@@ -120,7 +122,12 @@ Phase 1 foundation:
 - [x] Attachments: open from the cached mail, attach by button or drag-and-drop, send up to Gmail's 25 MB
 - [x] Load older mail, 90 days (up to 500 messages) at a time
 - [x] Microsoft accounts through Microsoft Graph (sending limited to 3 MB per email)
-- [ ] Sending large attachments from Microsoft accounts (over about 3 MB)
+- [ ] **Sending large files from Microsoft accounts (option B).** Today the app sends a whole MIME message through Graph's `/me/sendMail`, which caps a request at 4 MB, about 3 MB of message. Photos are shrunk to chat size (option A, done), so this mainly affects large PDFs, videos and photos sent with *Use original*. The fix is Graph upload sessions:
+  1. Create the message as a draft: `POST /me/messages/{id}/createReply` (or `createReplyAll`) for a reply, so Outlook threads it, or `POST /me/messages` for a new email. Set the body and recipients with `PATCH`.
+  2. Attach each file: `POST …/attachments` for files under 3 MB, or `POST …/attachments/createUploadSession` and `PUT` the file in chunks (multiples of 320 KiB) for files up to 150 MB.
+  3. `POST /me/messages/{draftId}/send`.
+
+  Use it only when the MIME would exceed `GRAPH_MAX_SEND_BYTES`, keep `/sendMail` for everything else, and add the flow to the fake Graph server in `packages/core/test/graph.test.ts`. Trade-offs: Outlook builds those messages (not our MIME), threading relies on `createReply`, and each send takes several requests. Recipients' servers may still reject mail over about 25–35 MB.
 
 **With the second platform (mobile):**
 

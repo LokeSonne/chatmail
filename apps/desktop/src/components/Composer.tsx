@@ -3,7 +3,7 @@ import { displayName, shortName, type RecipientChip, type ReplyDefaults } from '
 import { useEffect, useState } from 'react';
 import type { OutgoingAttachment } from '@chatmail/core';
 import type { TopicInfo } from '../backend/backend.ts';
-import { AttachButton, PendingFiles, readFiles } from './Attachments.tsx';
+import { AttachButton, PendingFiles, readFiles, type PendingFile } from './Attachments.tsx';
 import { Avatar, Icon } from './ui.tsx';
 
 export interface ComposerProps {
@@ -43,9 +43,10 @@ export function Composer(props: ComposerProps) {
   const [bccField, setBccField] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
-  const [files, setFiles] = useState<OutgoingAttachment[]>([]);
+  const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragging, setDragging] = useState(false);
-  const addFiles = (more: OutgoingAttachment[]) => setFiles((f) => [...f, ...more]);
+  const addFiles = (more: PendingFile[]) => setFiles((f) => [...f, ...more]);
+  const useOriginal = (i: number) => setFiles((f) => f.map((x, j) => (j === i && x.original ? x.original : x)));
   const removeFile = (i: number) => setFiles((f) => f.filter((_, j) => j !== i));
   const dropProps = {
     onDragOver: (e: React.DragEvent) => {
@@ -143,7 +144,7 @@ export function Composer(props: ComposerProps) {
               <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Name the new topic" />
             </label>
           )}
-          <PendingFiles files={files} onRemove={removeFile} />
+          <PendingFiles files={files} onRemove={removeFile} onUseOriginal={useOriginal} />
           <label style={{ display: 'flex' }}>
             <span className="sr-only">Message</span>
             <input
@@ -257,7 +258,7 @@ export function Composer(props: ComposerProps) {
             </label>
             {files.length > 0 && (
               <div className="writer__files">
-                <PendingFiles files={files} onRemove={removeFile} />
+                <PendingFiles files={files} onRemove={removeFile} onUseOriginal={useOriginal} />
               </div>
             )}
             <div className="writer__foot">
