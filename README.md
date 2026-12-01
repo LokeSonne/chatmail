@@ -1,0 +1,103 @@
+# Chatmail
+
+An email client with a chat interface, where all mail is read and processed on the user's own devices. No server we run ever sees message content.
+
+- Mail shows as conversations by person (or group, or list), with email subjects as **topics** inside each chat.
+- Quoted replies, signatures and legal footers are trimmed, with "Show original" one click away.
+- Newsletters and notifications go to **Feeds**, away from people.
+- Replies are normal emails with correct threading headers, so recipients never need this app.
+
+See the architecture doc for the reasoning behind the design.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `packages/tokens` | Design tokens: colours, type, spacing, radii, shadows, sizes. The single source of truth for the look. |
+| `packages/core` | The shared TypeScript core: MIME parsing, the processing pipeline, the event log and its sync, SQLite schema and store, views, Gmail and Drive clients, OAuth (PKCE). |
+| `apps/desktop` | Desktop app: React + Vite UI in a Tauri shell. Runs in a browser too, in demo mode. |
+| `apps/mobile` | Placeholder for the Expo app (phase 2). |
+| `services/doorbell` | Placeholder for the content-free push relay (phase 2). |
+
+## Getting started
+
+Requires Node 22+ and pnpm 10.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm test
+```
+
+```bash
+pnpm desktop
+```
+
+`pnpm desktop` starts the UI at http://localhost:1420 in **demo mode**: sample mail run through the real pipeline in an in-memory database.
+
+### Running the desktop app with your Gmail
+
+1. In Google Cloud, create an OAuth client of type **Desktop app**, and enable the Gmail API and Google Drive API.
+2. Copy `apps/desktop/.env.example` to `apps/desktop/.env` and fill in the client ID and secret.
+3. Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (Rust, plus WebKitGTK on Linux).
+4. Run the app and choose **Sign in** in the left rail:
+
+```bash
+pnpm --filter @chatmail/desktop tauri dev
+```
+
+Sign-in opens your browser, and the app catches the redirect on a loopback port. Tokens are stored in the OS keychain, and mail is stored in a local SQLite file.
+
+## Design tokens
+
+Every colour, size and font in the UI comes from `packages/tokens/src/tokens.ts`:
+
+- `palette` holds raw colours. Components never use it directly.
+- `themes.light` and `themes.dark` map semantic roles (`text`, `surface`, `accent`, `bubbleMine`, …) to palette colours.
+- Type, spacing, radii, shadows and fixed sizes are shared by both themes.
+
+At startup the desktop app turns the tokens into CSS custom properties (`--cm-color-accent`, `--cm-space-4`, `--cm-radius-bubble`, …), and `apps/desktop/src/styles.css` uses only those. To change the look, edit `tokens.ts`. To get a static stylesheet for other consumers:
+
+```bash
+pnpm --filter @chatmail/tokens build
+```
+
+That writes `packages/tokens/dist/tokens.css`. React Native will use the same `tokens` object directly.
+
+## How the core works
+
+`processMessage` in `packages/core/src/pipeline.ts` runs each message through eight steps:
+
+1. **Parse** the MIME (`mime/parse.ts`).
+2. **Thread** using `In-Reply-To` / `References`, falling back to the provider's thread ID.
+3. **Assign a topic** (`topics.ts`, `subject.ts`). The same subject continues the topic, a small edit renames it, and a clearly different subject starts a new linked topic.
+4. **Assign a chat** (`conversation.ts`). One person on To means that person's chat; two or more people addressed directly means a group chat; a mailing list means a list chat; Bcc'd mail goes to the sender's chat. Replies stay in their topic's chat.
+5. **Sort person vs feed** (`classify/feed.ts`) from header rules, plus a feed model when the rules are unsure.
+6. **Trim** quotes, signatures and footers (`trim/heuristics.ts`), plus a line model when the rules are unsure.
+7. **Diff membership** to produce "added" and "removed" lines (`membership.ts`).
+8. **Write** to SQLite (`db/`).
+
+Steps 5 and 6 are not deterministic across devices. Their results are recorded as **decision events** and synced, so every device shows the same thing. The rules are in `events/materialize.ts`: a newer rules version wins; otherwise the earliest decision wins.
+
+The user's edits (topic renames and merges, To/Cc moves, feed overrides, Show original, snoozes) are also events. All events sync as AES-GCM–encrypted, append-only segment files in the user's own cloud folder (`events/sync.ts`, `gmail/drive.ts`). The data key is unlocked with a recovery passphrase (`events/crypto.ts`).
+
+The models in `models.ts` are interfaces plus an ONNX Runtime adapter. No trained models ship yet, so the heuristics run alone.
+
+## Status
+
+Phase 1 foundation:
+
+- [x] Design tokens with light and dark themes
+- [x] Core pipeline, event log, decision sync, encrypted segments
+- [x] SQLite schema with FTS5 search, and a LIKE fallback where FTS5 is missing
+- [x] Gmail client and sync (initial and incremental), Drive app folder, PKCE sign-in
+- [x] Desktop UI: chats, feeds, timeline, composer, topic picker, new topics, Bcc warning, full email writer
+- [x] Tauri shell: SQL plugin, loopback OAuth, OS keychain
+- [ ] Wire the event-log sync (Drive) into the desktop app, including the passphrase setup flow
+- [ ] Merge, split and rename topics from the UI (the events and view support merge and rename already)
+- [ ] Done (archive), snooze, and marking as read in the UI
+- [ ] Train and ship the feed and line ONNX models
+- [ ] Attachments: download and send
+- [ ] Mobile app (Expo), doorbell server, Microsoft Graph
