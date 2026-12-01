@@ -19,6 +19,7 @@ export * from './db/schema.ts';
 export * from './db/store.ts';
 export * from './pipeline.ts';
 export * from './view.ts';
+export * from './placeholders.ts';
 export * from './compose.ts';
 export * from './http.ts';
 export * from './ratelimit.ts';

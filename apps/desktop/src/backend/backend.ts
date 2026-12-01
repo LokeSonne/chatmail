@@ -41,6 +41,7 @@ import {
   type ViewState,
   type OutgoingAttachment,
   extractAttachment,
+  shownAttachments,
   attachmentsSize,
   MAX_ATTACHMENT_BYTES,
   base64,
@@ -292,7 +293,7 @@ export class Backend {
   async files(key: string): Promise<FileInfo[]> {
     const out: FileInfo[] = [];
     for (const m of await this.store.messagesInConversation(key)) {
-      for (const a of m.attachments) if (!a.inline && a.part !== undefined) out.push({ name: a.filename, size: a.size, at: m.date, messageId: m.id, part: a.part });
+      for (const a of shownAttachments(m.attachments)) if (a.part !== undefined) out.push({ name: a.filename, size: a.size, at: m.date, messageId: m.id, part: a.part });
     }
     return out.reverse();
   }
