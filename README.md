@@ -48,7 +48,7 @@ The app works with Gmail and with Microsoft accounts (Outlook.com, Hotmail, Micr
 
 **Microsoft**
 
-1. In the Azure portal (Microsoft Entra ID → App registrations), create a registration. Under supported account types, choose **Accounts in any organizational directory and personal Microsoft accounts**.
+1. In the Azure portal (Microsoft Entra ID → App registrations), create a registration. Under supported account types, choose **Any Entra ID Tenant + Personal Microsoft accounts** (older portals: "Accounts in any organizational directory and personal Microsoft accounts"). The app signs in through the `common` endpoint, which needs this option; "Personal accounts only" would reject it.
 2. Under **Authentication**, add the platform **Mobile and desktop applications** with the redirect URI `http://localhost`. Microsoft accepts any port on localhost, which the app picks at sign-in.
 3. Under **API permissions**, add the Microsoft Graph delegated permissions `Mail.ReadWrite`, `Mail.Send`, `User.Read`, `Files.ReadWrite.AppFolder` and `offline_access`.
 4. Put the **Application (client) ID** in `apps/desktop/.env` as `VITE_MICROSOFT_CLIENT_ID`. No secret is needed.
