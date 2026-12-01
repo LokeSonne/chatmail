@@ -19,6 +19,14 @@ export interface ConversationSummary {
   placement: { byUser: boolean; signals: string[] };
   /** Everyone who has written to the user in this chat; "Move to Chats/Feeds" applies to them. */
   senders: string[];
+  /** Incoming messages not yet read. */
+  unread: number;
+  /**
+   * Done: the user marked it done and nothing newer arrived, or every incoming
+   * message was archived (here or in Gmail). Done and snoozed chats live in the Done tab.
+   */
+  done: boolean;
+  snoozed: boolean;
 }
 
 export type TimelineItem =
@@ -53,7 +61,18 @@ export function labelFor(m: Pick<StoredMessage, 'from' | 'feedLabel' | 'outgoing
   return state.feedOverrides.get(m.from.address) ?? m.feedLabel;
 }
 
-export async function listConversations(store: Store, state: ViewState, self: ReadonlySet<string>): Promise<ConversationSummary[]> {
+/** Whether a chat is done: see `ConversationSummary.done`. */
+export function isDone(messages: Pick<StoredMessage, 'outgoing' | 'inInbox' | 'date'>[], doneUpTo: number | undefined): boolean {
+  const last = messages[messages.length - 1];
+  if (!last) return false;
+  if (doneUpTo !== undefined && doneUpTo >= last.date) return true;
+  const incoming = messages.filter((m) => !m.outgoing);
+  if (incoming.length === 0) return false;
+  // Archived everywhere, and nothing arrived after the user last wrote.
+  return incoming.every((m) => !m.inInbox) && (doneUpTo === undefined || doneUpTo >= incoming[incoming.length - 1]!.date);
+}
+
+export async function listConversations(store: Store, state: ViewState, self: ReadonlySet<string>, now: number = Date.now()): Promise<ConversationSummary[]> {
   const out: ConversationSummary[] = [];
   for (const c of await store.conversations()) {
     const messages = await store.messagesInConversation(c.key);
@@ -84,6 +103,9 @@ export async function listConversations(store: Store, state: ViewState, self: Re
       ...(snooze ? { snoozedUntil: snooze } : {}),
       placement: { byUser, signals },
       senders,
+      unread: messages.filter((m) => !m.outgoing && m.unread).length,
+      done: isDone(messages, state.doneUpTo.get(c.key)),
+      snoozed: snooze !== undefined && snooze > now,
     });
   }
   return out.sort((a, b) => b.lastMessageAt - a.lastMessageAt);

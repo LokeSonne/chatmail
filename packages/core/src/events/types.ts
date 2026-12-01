@@ -21,7 +21,9 @@ export type UserEventBody =
   /** Moves a sender between Chats and Feeds. Overrides any decision for their messages. */
   | { kind: 'feed.override'; sender: string; label: FeedLabel }
   | { kind: 'trim.override'; messageId: string; showOriginal: boolean }
-  | { kind: 'conversation.snooze'; conversationKey: string; until: number | null };
+  | { kind: 'conversation.snooze'; conversationKey: string; until: number | null }
+  /** Done up to a message date: the chat leaves Chats until something newer arrives. `upTo: null` undoes it. */
+  | { kind: 'conversation.done'; conversationKey: string; upTo: number | null };
 
 /** A synced result of a non-deterministic pipeline step (5: feed, 6: trim). */
 export type DecisionBody =

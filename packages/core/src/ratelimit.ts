@@ -50,6 +50,7 @@ export const GMAIL_COST = {
   history: 2,
   send: 100,
   modify: 5,
+  batchModify: 50,
   watch: 100,
 } as const;
 

@@ -1,6 +1,7 @@
 export * from './types.ts';
 export * from './address.ts';
 export * from './version.ts';
+export * from './labels.ts';
 export * from './mime/parse.ts';
 export * from './subject.ts';
 export * from './topics.ts';

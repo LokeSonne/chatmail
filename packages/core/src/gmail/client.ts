@@ -69,16 +69,35 @@ export class GmailClient {
   }
 
   /**
-   * Changes since `startHistoryId`. Throws HttpError 404 when the ID is too old;
+   * Changes since `startHistoryId`: new messages, and label changes (read,
+   * archived, …) made anywhere. Throws HttpError 404 when the ID is too old;
    * the caller then falls back to a fresh sync.
    */
-  async history(startHistoryId: string, pageToken?: string): Promise<{ added: GmailMessageRef[]; historyId: string; nextPageToken?: string }> {
-    const params = new URLSearchParams({ startHistoryId, historyTypes: 'messageAdded' });
+  async history(startHistoryId: string, pageToken?: string): Promise<{ added: GmailMessageRef[]; labels: { id: string; labelIds: string[] }[]; historyId: string; nextPageToken?: string }> {
+    const params = new URLSearchParams({ startHistoryId });
+    for (const t of ['messageAdded', 'labelAdded', 'labelRemoved']) params.append('historyTypes', t);
     if (pageToken) params.set('pageToken', pageToken);
     const res = await this.get(`/history?${params}`, GMAIL_COST.history);
     const added: GmailMessageRef[] = [];
-    for (const h of res.history ?? []) for (const a of h.messagesAdded ?? []) added.push({ id: a.message.id, threadId: a.message.threadId });
-    return { added, historyId: res.historyId, ...(res.nextPageToken ? { nextPageToken: res.nextPageToken } : {}) };
+    // The latest label set per message wins; history entries are oldest first.
+    const labels = new Map<string, string[]>();
+    for (const h of res.history ?? []) {
+      for (const a of h.messagesAdded ?? []) added.push({ id: a.message.id, threadId: a.message.threadId });
+      for (const c of [...(h.labelsAdded ?? []), ...(h.labelsRemoved ?? [])]) if (c.message?.labelIds) labels.set(c.message.id, c.message.labelIds);
+    }
+    return {
+      added,
+      labels: [...labels].map(([id, labelIds]) => ({ id, labelIds })),
+      historyId: res.historyId,
+      ...(res.nextPageToken ? { nextPageToken: res.nextPageToken } : {}),
+    };
+  }
+
+  /** Adds and removes labels on many messages at once (e.g. archive = remove INBOX, read = remove UNREAD). */
+  async batchModify(ids: string[], addLabelIds: string[], removeLabelIds: string[]): Promise<void> {
+    for (let i = 0; i < ids.length; i += 1000) {
+      await this.post('/messages/batchModify', { ids: ids.slice(i, i + 1000), addLabelIds, removeLabelIds }, GMAIL_COST.batchModify);
+    }
   }
 
   /** Sends a MIME message so it lands in the user's Sent folder. */

@@ -11,6 +11,8 @@ export interface ViewState {
   feedOverrides: Map<string, FeedLabel>;
   showOriginal: Set<string>;
   snoozes: Map<string, number>;
+  /** conversation key → date of the newest message the user marked done. */
+  doneUpTo: Map<string, number>;
   /** `${messageId}:${step}` → the winning decision. */
   decisions: Map<string, DecisionEvent>;
 }
@@ -55,6 +57,7 @@ export function materialize(events: LogEvent[]): ViewState {
     feedOverrides: new Map(),
     showOriginal: new Set(),
     snoozes: new Map(),
+    doneUpTo: new Map(),
     decisions: new Map(),
   };
   const directMerges = new Map<string, string>();
@@ -89,6 +92,10 @@ export function materialize(events: LogEvent[]): ViewState {
       case 'trim.override':
         if (e.showOriginal) state.showOriginal.add(e.messageId);
         else state.showOriginal.delete(e.messageId);
+        break;
+      case 'conversation.done':
+        if (e.upTo === null) state.doneUpTo.delete(e.conversationKey);
+        else state.doneUpTo.set(e.conversationKey, e.upTo);
         break;
       case 'conversation.snooze':
         if (e.until === null) state.snoozes.delete(e.conversationKey);

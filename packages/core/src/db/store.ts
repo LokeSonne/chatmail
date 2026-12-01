@@ -5,6 +5,7 @@ import { first, type SqlDriver } from './driver.ts';
 import { migrate, type DbCapabilities } from './schema.ts';
 import { base64 } from '../compose.ts';
 import { fromBase64 } from '../events/crypto.ts';
+import { applyLabelChange, inInboxFromLabels } from '../labels.ts';
 
 export interface TopicRow {
   id: string;
@@ -42,6 +43,8 @@ export interface MessageRow {
   bcc: number;
   attachments_json: string;
   provisional: number;
+  unread: number;
+  in_inbox: number;
 }
 
 export interface MembershipRow {
@@ -73,6 +76,8 @@ export interface StoredMessage {
   bcc: boolean;
   attachments: AttachmentMeta[];
   provisional: boolean;
+  unread: boolean;
+  inInbox: boolean;
 }
 
 export function toStoredMessage(r: MessageRow): StoredMessage {
@@ -95,6 +100,8 @@ export function toStoredMessage(r: MessageRow): StoredMessage {
     bcc: !!r.bcc,
     attachments: JSON.parse(r.attachments_json),
     provisional: !!r.provisional,
+    unread: !!r.unread,
+    inInbox: !!r.in_inbox,
   };
 }
 
@@ -184,8 +191,8 @@ export class Store {
 
   async insertMessage(m: StoredMessage): Promise<void> {
     await this.db.run(
-      `INSERT INTO message (id, message_id, provider_thread_id, topic_id, conversation_key, from_json, to_json, cc_json, subject, date, text, kept_json, hidden_json, feed_label, outgoing, bcc, attachments_json, provisional)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO message (id, message_id, provider_thread_id, topic_id, conversation_key, from_json, to_json, cc_json, subject, date, text, kept_json, hidden_json, feed_label, outgoing, bcc, attachments_json, provisional, unread, in_inbox)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         m.id,
         m.messageId,
@@ -205,6 +212,8 @@ export class Store {
         m.bcc ? 1 : 0,
         JSON.stringify(m.attachments),
         m.provisional ? 1 : 0,
+        m.unread ? 1 : 0,
+        m.inInbox ? 1 : 0,
       ],
     );
     if (!this.capabilities.fts) return;
@@ -354,6 +363,26 @@ export class Store {
   async rawEntries(): Promise<{ id: string; threadId?: string; labels: string[] }[]> {
     const rows = await this.db.all<{ id: string; thread_id: string | null; labels_json: string }>(`SELECT id, thread_id, labels_json FROM raw_message`);
     return rows.map((r) => ({ id: r.id, ...(r.thread_id ? { threadId: r.thread_id } : {}), labels: JSON.parse(r.labels_json) }));
+  }
+
+  /**
+   * Sets a message's provider labels (e.g. after the user archives it, or Gmail
+   * reports a change) and updates its read and Inbox state to match.
+   */
+  async setLabels(id: string, labels: string[]): Promise<void> {
+    await this.db.run(`UPDATE raw_message SET labels_json = ? WHERE id = ?`, [JSON.stringify(labels), id]);
+    await this.db.run(`UPDATE message SET unread = CASE WHEN outgoing = 1 THEN 0 ELSE ? END, in_inbox = ? WHERE id = ?`, [
+      labels.includes('UNREAD') ? 1 : 0,
+      inInboxFromLabels(labels) ? 1 : 0,
+      id,
+    ]);
+  }
+
+  async changeLabels(id: string, add: string[], remove: string[]): Promise<void> {
+    const current = (await this.rawMeta(id))?.labels ?? [];
+    // Unknown labels mean "in the Inbox" (see inInboxFromLabels); make that explicit before editing.
+    const base = current.length === 0 ? ['INBOX'] : current;
+    await this.setLabels(id, applyLabelChange(base, add, remove));
   }
 
   /** Empties every derived table. The raw cache, cursors and the event log stay. */

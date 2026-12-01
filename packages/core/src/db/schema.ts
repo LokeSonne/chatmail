@@ -1,6 +1,6 @@
 import type { SqlDriver } from './driver.ts';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /**
  * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
@@ -51,7 +51,9 @@ CREATE TABLE IF NOT EXISTS message (
   outgoing INTEGER NOT NULL,
   bcc INTEGER NOT NULL,
   attachments_json TEXT NOT NULL,
-  provisional INTEGER NOT NULL DEFAULT 0
+  provisional INTEGER NOT NULL DEFAULT 0,
+  unread INTEGER NOT NULL DEFAULT 0,
+  in_inbox INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS message_by_message_id ON message (message_id);
 CREATE INDEX IF NOT EXISTS message_by_thread ON message (provider_thread_id);
@@ -86,6 +88,8 @@ export const FTS_SCHEMA = `CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING 
 
 export interface DbCapabilities {
   fts: boolean;
+  /** Derived tables need rebuilding from the raw cache (after a migration that adds derived fields). */
+  rebuild?: boolean;
 }
 
 /**
@@ -109,6 +113,9 @@ const V1_TO_V2 = [
 /** Version 3 keeps the provider's thread ID and labels with the raw mail, so chats can be rebuilt from the cache alone. */
 const V2_TO_V3 = ['ALTER TABLE raw_message ADD COLUMN thread_id TEXT', "ALTER TABLE raw_message ADD COLUMN labels_json TEXT NOT NULL DEFAULT '[]'"];
 
+/** Version 4 keeps read and Inbox state on each message. Values come from the raw cache's labels, so chats are rebuilt. */
+const V3_TO_V4 = ['DROP TABLE IF EXISTS message_fts', 'DROP TABLE IF EXISTS message'];
+
 async function currentVersion(db: SqlDriver): Promise<number> {
   try {
     const row = (await db.all<{ value: string }>(`SELECT value FROM meta WHERE key = 'schema_version'`))[0];
@@ -122,6 +129,7 @@ export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
   const from = await currentVersion(db);
   if (from === 1) for (const stmt of V1_TO_V2) await db.exec(stmt);
   if (from === 2) for (const stmt of V2_TO_V3) await db.exec(stmt);
+  if (from === 2 || from === 3) for (const stmt of V3_TO_V4) await db.exec(stmt);
   await db.exec(SCHEMA);
   let fts = true;
   try {
@@ -130,5 +138,5 @@ export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
     fts = false;
   }
   await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(SCHEMA_VERSION)]);
-  return { fts };
+  return { fts, rebuild: from === 2 || from === 3 };
 }

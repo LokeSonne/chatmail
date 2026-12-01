@@ -11,6 +11,7 @@ import { decideTopic, threadLookupIds, type TopicRef } from './topics.ts';
 import { keptRanges, splitLines, summarize, trimHeuristic } from './trim/heuristics.ts';
 import type { FeedResult, ParsedMessage, TrimResult } from './types.ts';
 import { RULES_VERSION } from './version.ts';
+import { inInboxFromLabels } from './labels.ts';
 
 export interface PipelineContext {
   store: Store;
@@ -44,7 +45,7 @@ export interface RawMeta {
 }
 
 export async function processRaw(raw: string | Uint8Array, ctx: PipelineContext, meta: RawMeta = {}): Promise<ProcessResult> {
-  const ids = { ...(meta.id ? { id: meta.id } : {}), ...(meta.providerThreadId ? { providerThreadId: meta.providerThreadId } : {}), sentByUser: !!meta.labels?.includes('SENT') };
+  const ids = { ...(meta.id ? { id: meta.id } : {}), ...(meta.providerThreadId ? { providerThreadId: meta.providerThreadId } : {}), sentByUser: !!meta.labels?.includes('SENT'), labels: meta.labels ?? [] };
   const parsed = await parseMime(raw, ids);
   // Never store a message that parsed to nothing: it means the bytes were damaged on the way.
   if (!('from' in parsed.headers) && !('date' in parsed.headers) && !('message-id' in parsed.headers)) {
@@ -198,6 +199,8 @@ export async function processMessage(message: ParsedMessage, ctx: PipelineContex
     bcc: wasBcc(message, self),
     attachments: message.attachments,
     provisional: feedProvisional || trimProvisional,
+    unread: !outgoing && !!message.labels?.includes('UNREAD'),
+    inInbox: inInboxFromLabels(message.labels),
   });
   await store.appendEvents(made, false);
   await store.refreshConversationLabel(conversationKey);

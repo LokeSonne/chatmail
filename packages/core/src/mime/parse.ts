@@ -32,6 +32,7 @@ export interface ParseOptions {
   id?: string;
   providerThreadId?: string;
   sentByUser?: boolean;
+  labels?: string[];
 }
 
 /** Parses raw RFC 822 bytes or text into the fields the pipeline uses. */
@@ -51,6 +52,7 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
     id: options.id ?? messageId,
     ...(options.providerThreadId ? { providerThreadId: options.providerThreadId } : {}),
     ...(options.sentByUser ? { sentByUser: true } : {}),
+    ...(options.labels?.length ? { labels: options.labels } : {}),
     messageId,
     ...(inReplyTo ? { inReplyTo } : {}),
     references,

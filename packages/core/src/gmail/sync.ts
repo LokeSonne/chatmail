@@ -181,14 +181,18 @@ export async function loadOlderGmail(gmail: GmailClient, ctx: PipelineContext, o
 
 async function incremental(gmail: GmailClient, ctx: PipelineContext, opts: GmailSyncOptions, startHistoryId: string): Promise<ProcessResult[]> {
   const refs: { id: string; threadId: string }[] = [];
+  const labelChanges = new Map<string, string[]>();
   let pageToken: string | undefined;
   let historyId = startHistoryId;
   do {
     const page = await gmail.history(startHistoryId, pageToken);
     refs.push(...page.added);
+    for (const c of page.labels) labelChanges.set(c.id, c.labelIds);
     historyId = page.historyId;
     pageToken = page.nextPageToken;
   } while (pageToken);
+  // Read and archive changes made anywhere (Gmail web, phone) flow into messages we already have.
+  for (const [id, labels] of labelChanges) if (await ctx.store.raw(id)) await ctx.store.setLabels(id, labels);
   // history lists oldest first; fetchAndProcess expects newest first.
   const results = await fetchAndProcess(gmail, ctx, refs.reverse(), opts, 'incremental');
   await ctx.store.setCursor(opts.account, historyId);
