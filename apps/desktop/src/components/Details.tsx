@@ -1,8 +1,8 @@
 import type { Address } from '@chatmail/core';
-import type { TopicInfo } from '../backend/backend.ts';
+import type { FileInfo, TopicInfo } from '../backend/backend.ts';
 import { Avatar, fileExt, formatSize, formatTime } from './ui.tsx';
 
-export function Details(props: { topics: TopicInfo[]; people: Address[]; files: { name: string; size: number; at: number }[]; demo: boolean }) {
+export function Details(props: { topics: TopicInfo[]; people: Address[]; files: FileInfo[]; demo: boolean; onOpen(messageId: string, part: number): void }) {
   return (
     <aside className="details" aria-label="Conversation details">
       {props.demo && <p className="demo-note">Demo mode: sample mail, processed by the real pipeline. Sign in from the desktop app to use your own Gmail.</p>}
@@ -31,7 +31,7 @@ export function Details(props: { topics: TopicInfo[]; people: Address[]; files: 
         <section>
           <h3>Files</h3>
           {props.files.map((f, i) => (
-            <div key={i} className="person-row">
+            <button key={i} className="person-row file-row" onClick={() => props.onOpen(f.messageId, f.part)} title={`Open ${f.name}`}>
               <span className="file-icon" aria-hidden="true">
                 {fileExt(f.name)}
               </span>
@@ -41,7 +41,7 @@ export function Details(props: { topics: TopicInfo[]; people: Address[]; files: 
                   {formatSize(f.size)} · {formatTime(f.at)}
                 </span>
               </div>
-            </div>
+            </button>
           ))}
         </section>
       )}

@@ -1,4 +1,5 @@
-import { addr, type Address } from '@chatmail/core';
+import { addr, type Address, type OutgoingAttachment } from '@chatmail/core';
+import { AttachButton, PendingFiles, readFiles } from './Attachments.tsx';
 import { useState } from 'react';
 import { Icon } from './ui.tsx';
 
@@ -14,7 +15,7 @@ export function parseRecipients(input: string): { ok: Address[]; bad: string[] }
   return { ok, bad };
 }
 
-export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[]; cc: Address[]; subject: string; text: string }): Promise<void> }) {
+export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[]; cc: Address[]; subject: string; text: string; attachments: OutgoingAttachment[] }): Promise<void> }) {
   const [to, setTo] = useState('');
   const [cc, setCc] = useState('');
   const [showCc, setShowCc] = useState(false);
@@ -22,17 +23,18 @@ export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState<OutgoingAttachment[]>([]);
 
   async function send() {
     const t = parseRecipients(to);
     const c = parseRecipients(cc);
     const bad = [...t.bad, ...c.bad];
     if (bad.length) return setError(`Not an email address: ${bad.join(', ')}`);
-    if (!text.trim()) return setError('Write a message first.');
+    if (!text.trim() && files.length === 0) return setError('Write a message or attach a file first.');
     setSending(true);
     setError(undefined);
     try {
-      await props.onSend({ to: t.ok, cc: c.ok, subject, text: text.trim() });
+      await props.onSend({ to: t.ok, cc: c.ok, subject, text: text.trim(), attachments: files });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSending(false);
@@ -41,7 +43,19 @@ export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[
 
   return (
     <div className="overlay overlay--app" onKeyDown={(e) => e.key === 'Escape' && props.onClose()}>
-      <div className="writer" role="dialog" aria-modal="true" aria-label="New message">
+      <div
+        className="writer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New message"
+        onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+        onDrop={async (e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          const more = await readFiles(e.dataTransfer.files);
+          setFiles((f) => [...f, ...more]);
+        }}
+      >
         <div className="writer__head">
           <h3 className="writer__title">New message</h3>
           <button className="icon-button" aria-label="Close" onClick={props.onClose}>
@@ -71,7 +85,13 @@ export function NewMessage(props: { onClose(): void; onSend(mail: { to: Address[
           <span className="sr-only">Message</span>
           <textarea className="writer__body" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write your message…" />
         </label>
+        {files.length > 0 && (
+          <div className="writer__files">
+            <PendingFiles files={files} onRemove={(i) => setFiles((f) => f.filter((_, j) => j !== i))} />
+          </div>
+        )}
         <div className="writer__foot">
+          <AttachButton onFiles={(more) => setFiles((f) => [...f, ...more])} />
           <span className={error ? 'error' : 'hint'} style={{ flex: 1, minWidth: 200 }}>
             {error ?? 'One person on To starts a chat with them; two or more start a group.'}
           </span>

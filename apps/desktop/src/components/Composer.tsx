@@ -1,6 +1,9 @@
+import type React from 'react';
 import { displayName, shortName, type RecipientChip, type ReplyDefaults } from '@chatmail/core';
 import { useEffect, useState } from 'react';
+import type { OutgoingAttachment } from '@chatmail/core';
 import type { TopicInfo } from '../backend/backend.ts';
+import { AttachButton, PendingFiles, readFiles } from './Attachments.tsx';
 import { Avatar, Icon } from './ui.tsx';
 
 export interface ComposerProps {
@@ -12,7 +15,7 @@ export interface ComposerProps {
   onPickTopic(topicId: string): void;
   onToggleRole(chip: RecipientChip): void;
   onReplyAll(): void;
-  onSend(text: string, newTopic: string | undefined): Promise<void>;
+  onSend(text: string, newTopic: string | undefined, files: OutgoingAttachment[]): Promise<void>;
 }
 
 function Chip({ chip, onToggle, full }: { chip: RecipientChip; onToggle(): void; full?: boolean }) {
@@ -38,6 +41,25 @@ export function Composer(props: ComposerProps) {
   const [bccField, setBccField] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState<OutgoingAttachment[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const addFiles = (more: OutgoingAttachment[]) => setFiles((f) => [...f, ...more]);
+  const removeFile = (i: number) => setFiles((f) => f.filter((_, j) => j !== i));
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if (e.dataTransfer.types.includes('Files')) {
+        e.preventDefault();
+        setDragging(true);
+      }
+    },
+    onDragLeave: () => setDragging(false),
+    onDrop: async (e: React.DragEvent) => {
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      setDragging(false);
+      addFiles(await readFiles(e.dataTransfer.files));
+    },
+  };
 
   useEffect(() => {
     setText('');
@@ -45,6 +67,7 @@ export function Composer(props: ComposerProps) {
     setMenu(false);
     setExpanded(false);
     setError(undefined);
+    setFiles([]);
   }, [props.title]);
 
   const current = props.topics.find((t) => t.id === props.topicId);
@@ -53,12 +76,13 @@ export function Composer(props: ComposerProps) {
   const cc = props.defaults.chips.filter((c) => c.role === 'cc');
 
   async function send() {
-    if (!text.trim() || sending) return;
+    if ((!text.trim() && files.length === 0) || sending) return;
     setSending(true);
     setError(undefined);
     try {
-      await props.onSend(text.trim(), isNew ? newTopic || text.split('\n')[0]!.slice(0, 60) : undefined);
+      await props.onSend(text.trim(), isNew ? newTopic || text.split('\n')[0]!.slice(0, 60) || files[0]?.filename : undefined, files);
       setText('');
+      setFiles([]);
       setNewTopic(undefined);
       setExpanded(false);
     } catch (e) {
@@ -84,7 +108,7 @@ export function Composer(props: ComposerProps) {
           <button onClick={props.onReplyAll}>Reply all anyway</button>
         </div>
       )}
-      <div className="composer__box">
+      <div className={`composer__box${dragging ? ' composer__box--drop' : ''}`} {...dropProps}>
         <div className="composer__fields">
           <div className="chips">
             {props.defaults.chips.map((c) => (
@@ -102,6 +126,7 @@ export function Composer(props: ComposerProps) {
               <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Name the new topic" />
             </label>
           )}
+          <PendingFiles files={files} onRemove={removeFile} />
           <label style={{ display: 'flex' }}>
             <span className="sr-only">Message</span>
             <input
@@ -125,6 +150,7 @@ export function Composer(props: ComposerProps) {
             />
           </label>
         </div>
+        <AttachButton onFiles={addFiles} />
         <button className="icon-button" aria-label="Expand to full email" onClick={() => setExpanded(true)}>
           <Icon name="expand" />
         </button>
@@ -170,7 +196,7 @@ export function Composer(props: ComposerProps) {
 
       {expanded && (
         <div className="overlay">
-          <div className="writer" role="dialog" aria-modal="true" aria-label="Write email">
+          <div className={`writer${dragging ? ' writer--drop' : ''}`} role="dialog" aria-modal="true" aria-label="Write email" {...dropProps}>
             <div className="writer__head">
               <Avatar person={to[0]?.address} size="sm" />
               <h3 className="writer__title">Email in {props.title}</h3>
@@ -212,9 +238,15 @@ export function Composer(props: ComposerProps) {
               <span className="sr-only">Email body</span>
               <textarea className="writer__body" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write your email…" autoFocus />
             </label>
+            {files.length > 0 && (
+              <div className="writer__files">
+                <PendingFiles files={files} onRemove={removeFile} />
+              </div>
+            )}
             <div className="writer__foot">
+              <AttachButton onFiles={addFiles} />
               <span className="hint" style={{ flex: 1, minWidth: 200 }}>
-                Shows in the chat as a short preview with “Read full email”.
+                Shows in the chat as a short preview with “Read full email”. Drop files here to attach them.
               </span>
               <button className="button" onClick={() => setExpanded(false)}>
                 Back to chat

@@ -1,5 +1,5 @@
 import { normalizeSubject } from './subject.ts';
-import type { Address } from './types.ts';
+import type { Address, OutgoingAttachment } from './types.ts';
 
 export interface OutgoingEmail {
   from: Address;
@@ -10,6 +10,7 @@ export interface OutgoingEmail {
   text: string;
   /** When replying: the message being answered. */
   replyTo?: { messageId: string; references: string[]; from: Address; date: number; text: string };
+  attachments?: OutgoingAttachment[];
   /** Overrides the generated Message-ID (for tests). */
   messageId?: string;
   date?: number;
@@ -77,8 +78,44 @@ export function buildMime(email: OutgoingEmail): string {
       ? [`In-Reply-To: <${email.replyTo.messageId}>`, `References: ${[...email.replyTo.references, email.replyTo.messageId].map((r) => `<${r}>`).join(' ')}`]
       : []),
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
   ];
-  return `${headers.join('\r\n')}\r\n\r\n${wrap76(base64(new TextEncoder().encode(body.replace(/\r?\n/g, '\r\n'))))}\r\n`;
+  const textPart = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(base64(new TextEncoder().encode(body.replace(/\r?\n/g, '\r\n'))))];
+  const files = email.attachments ?? [];
+  if (files.length === 0) return `${[...headers, ...textPart].join('\r\n')}\r\n`;
+
+  const boundary = `cm-${globalThis.crypto.randomUUID()}`;
+  const parts = [
+    textPart.join('\r\n'),
+    ...files.map((f) =>
+      [
+        `Content-Type: ${f.mimeType || 'application/octet-stream'}; name=${quoteParam(f.filename)}`,
+        `Content-Disposition: attachment; ${filenameParam(f.filename)}`,
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrap76(base64(f.content)),
+      ].join('\r\n'),
+    ),
+  ];
+  return [...headers, `Content-Type: multipart/mixed; boundary="${boundary}"`, '', ...parts.map((p) => `--${boundary}\r\n${p}`), `--${boundary}--`, ''].join('\r\n');
+}
+
+/** Gmail's limit for attachments on one message. */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+export function attachmentsSize(files: { content: Uint8Array }[] | undefined): number {
+  return (files ?? []).reduce((n, f) => n + f.content.byteLength, 0);
+}
+
+function quoteParam(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  return /^[\x20-\x7e]*$/.test(value) ? `"${value.replace(/["\\]/g, '_')}"` : encodeWord(value);
+}
+
+/** RFC 2231: an ASCII fallback plus the exact UTF-8 name for non-ASCII filenames. */
+function filenameParam(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x20-\x7e]*$/.test(name)) return `filename="${name.replace(/["\\]/g, '_')}"`;
+  // eslint-disable-next-line no-control-regex
+  const ascii = name.normalize('NFKD').replace(/[^\x20-\x7e]/g, '_');
+  return `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }

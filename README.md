@@ -52,7 +52,7 @@ Sign-in opens your browser, and the app catches the redirect on a loopback port.
 
 The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours.
 
-**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
+**Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them. Signature logos and other inline images are left out of the file list. Snooze hides a chat until a chosen time; Gmail's own snooze has no public API, so snoozes live in the app's synced event log.
 
 ## Design tokens
 
@@ -103,6 +103,6 @@ Phase 1 foundation:
 - [ ] Merge, split and rename topics from the UI (the events and view support merge and rename already)
 - [x] Done (archive in Gmail), snooze, read and unread, with changes made in Gmail flowing back
 - [ ] Train and ship the feed and line ONNX models
-- [ ] Attachments: download and send
+- [x] Attachments: open from the cached mail, attach by button or drag-and-drop, send up to Gmail's 25 MB
 - [x] Load older mail, 90 days (up to 500 messages) at a time
 - [ ] Mobile app (Expo), doorbell server, Microsoft Graph

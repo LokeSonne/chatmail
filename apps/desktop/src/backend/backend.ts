@@ -32,6 +32,11 @@ import {
   type TopicRow,
   type UserEventBody,
   type ViewState,
+  type OutgoingAttachment,
+  extractAttachment,
+  attachmentsSize,
+  MAX_ATTACHMENT_BYTES,
+  base64,
 } from '@chatmail/core';
 import { DEMO_SELF, demoMail } from './demo.ts';
 import { SqlJsDriver } from './sqljs.ts';
@@ -44,6 +49,20 @@ export interface Draft {
   newTopic?: string;
   chips: RecipientChip[];
   text: string;
+  attachments?: OutgoingAttachment[];
+}
+
+export interface FileInfo {
+  name: string;
+  size: number;
+  at: number;
+  messageId: string;
+  part: number;
+}
+
+function checkSize(files: OutgoingAttachment[] | undefined) {
+  const total = attachmentsSize(files);
+  if (total > MAX_ATTACHMENT_BYTES) throw new Error(`Attachments total ${(total / 1024 / 1024).toFixed(1)} MB; Gmail allows 25 MB per email.`);
 }
 
 export interface TopicInfo {
@@ -193,10 +212,34 @@ export class Backend {
     return [...seen.values()];
   }
 
-  async files(key: string): Promise<{ name: string; size: number; at: number }[]> {
-    const out: { name: string; size: number; at: number }[] = [];
-    for (const m of await this.store.messagesInConversation(key)) for (const a of m.attachments) out.push({ name: a.filename, size: a.size, at: m.date });
+  async files(key: string): Promise<FileInfo[]> {
+    const out: FileInfo[] = [];
+    for (const m of await this.store.messagesInConversation(key)) {
+      for (const a of m.attachments) if (!a.inline && a.part !== undefined) out.push({ name: a.filename, size: a.size, at: m.date, messageId: m.id, part: a.part });
+    }
     return out.reverse();
+  }
+
+  /**
+   * Opens an attachment straight from the cached raw mail (no Gmail request).
+   * Desktop: saved to Downloads under a free name, then opened with its default app.
+   * Browser: downloaded.
+   */
+  async openAttachment(messageId: string, part: number): Promise<string | undefined> {
+    const raw = await this.store.raw(messageId);
+    if (!raw) throw new Error('This message is not downloaded yet. Sync, then try again.');
+    const file = await extractAttachment(raw, part);
+    if (isTauri()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return invoke<string>('save_attachment', { name: file.filename, dataBase64: base64(file.content), open: true });
+    }
+    const url = URL.createObjectURL(new Blob([file.content as BlobPart], { type: file.mimeType }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return undefined;
   }
 
   stats() {
@@ -289,12 +332,14 @@ export class Backend {
     const to = draft.chips.filter((c) => c.role === 'to').map((c) => c.address);
     const cc = draft.chips.filter((c) => c.role === 'cc').map((c) => c.address);
     if (to.length === 0 && cc.length === 0) throw new Error('Add at least one recipient.');
+    checkSize(draft.attachments);
     const startsNewTopic = !!draft.newTopic?.trim();
     const mime = buildMime({
       from: addr(this.account.address),
       to: to.length ? to : cc,
       cc: to.length ? cc : [],
       subject: replySubject(this.state.topicNames.get(draft.topicId) ?? topic?.name ?? '', draft.newTopic),
+      ...(draft.attachments?.length ? { attachments: draft.attachments } : {}),
       text: draft.text,
       ...(last
         ? { replyTo: { messageId: last.messageId, references: [], from: last.from, date: last.date, text: last.text.slice(last.kept[0]?.start ?? 0, last.kept[last.kept.length - 1]?.end ?? last.text.length) } }
@@ -312,10 +357,18 @@ export class Backend {
   }
 
   /** Starts a new conversation: a fresh email with its own subject. Returns the chat it landed in. */
-  async sendNew(mail: { to: Address[]; cc: Address[]; subject: string; text: string }): Promise<string> {
+  async sendNew(mail: { to: Address[]; cc: Address[]; subject: string; text: string; attachments?: OutgoingAttachment[] }): Promise<string> {
     if (mail.to.length === 0) throw new Error('Add at least one recipient.');
     if (!mail.subject.trim()) throw new Error('Add a subject: it becomes the topic name.');
-    const mime = buildMime({ from: addr(this.account.address), to: mail.to, cc: mail.cc, subject: mail.subject.trim(), text: mail.text });
+    checkSize(mail.attachments);
+    const mime = buildMime({
+      from: addr(this.account.address),
+      to: mail.to,
+      cc: mail.cc,
+      subject: mail.subject.trim(),
+      text: mail.text,
+      ...(mail.attachments?.length ? { attachments: mail.attachments } : {}),
+    });
     let providerId: string | undefined;
     let threadId: string | undefined;
     if (this.gmail) {

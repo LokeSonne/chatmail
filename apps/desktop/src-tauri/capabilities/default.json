@@ -26,6 +26,14 @@
           "url": "https://www.googleapis.com/*"
         }
       ]
+    },
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "$DOWNLOAD/**"
+        }
+      ]
     }
   ]
 }

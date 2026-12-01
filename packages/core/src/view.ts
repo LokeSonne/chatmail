@@ -84,7 +84,10 @@ export async function listConversations(store: Store, state: ViewState, self: Re
     const topic = await store.topic(last.topicId);
     const shownTopicId = effectiveTopic(state, last.topicId);
     const shownTopic = shownTopicId === last.topicId ? topic : await store.topic(shownTopicId);
-    const preview = visibleText(last, state).text.split('\n').find((l) => l.trim()) ?? '';
+    const files = last.attachments.filter((a) => !a.inline);
+    const fileNote = files.length ? (files.length === 1 ? files[0]!.filename : `${files[0]!.filename} and ${files.length - 1} more`) : '';
+    // A message with only a file previews as the file's name.
+    const preview = visibleText(last, state).text.split('\n').find((l) => l.trim()) ?? fileNote;
     const snooze = state.snoozes.get(c.key);
     const senders = [...new Set(messages.filter((m) => !m.outgoing).map((m) => m.from.address))];
     const byUser = !!lastIncoming && state.feedOverrides.has(lastIncoming.from.address);
@@ -170,7 +173,7 @@ export async function buildTimeline(store: Store, state: ViewState, conversation
       text,
       showsOriginal,
       hidden: m.hidden,
-      attachments: m.attachments,
+      attachments: m.attachments.filter((a) => !a.inline),
       provisional: m.provisional,
     });
   }

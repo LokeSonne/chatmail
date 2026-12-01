@@ -1,4 +1,3 @@
-import { base64url } from '../compose.ts';
 import { authedFetch, type FetchLike, type RetryOptions, type TokenProvider } from '../http.ts';
 import { GMAIL_COST, gmailLimiter, type RateLimiter } from '../ratelimit.ts';
 
@@ -109,9 +108,33 @@ export class GmailClient {
     }
   }
 
-  /** Sends a MIME message so it lands in the user's Sent folder. */
+  /**
+   * Sends a MIME message so it lands in the user's Sent folder. Uses the upload
+   * endpoint (messages up to 35 MB), as a JSON `raw` body is meant for small ones.
+   */
   async send(mime: string, threadId?: string): Promise<GmailMessageRef> {
-    return this.post('/messages/send', { raw: base64url(new TextEncoder().encode(mime)), ...(threadId ? { threadId } : {}) }, GMAIL_COST.send);
+    await this.limiter.take(GMAIL_COST.send);
+    const boundary = `cm-${globalThis.crypto.randomUUID()}`;
+    const body = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(threadId ? { threadId } : {}),
+      `--${boundary}`,
+      'Content-Type: message/rfc822',
+      '',
+      mime,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+    const res = await authedFetch(
+      this.fetchImpl,
+      this.token,
+      'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart',
+      { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body },
+      this.retry,
+    );
+    return jsonBody(res);
   }
 
   /** "Done" = archive: remove the INBOX label from every message in a thread. */

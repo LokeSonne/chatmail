@@ -1,6 +1,7 @@
 import { shortName, type TimelineItem } from '@chatmail/core';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, fileExt, formatSize, formatTime, Icon } from './ui.tsx';
+import { FileCard } from './Attachments.tsx';
+import { Avatar, formatTime, Icon } from './ui.tsx';
 
 function hiddenLabel(h: { quote: number; signature: number; footer: number }): string | undefined {
   const parts: string[] = [];
@@ -16,6 +17,7 @@ const LONG = 280;
 
 function MineBubble({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  if (!text.trim()) return null;
   const long = text.length > LONG || text.split('\n').length > 5;
   const shown = long && !open ? `${text.split('\n').slice(0, 4).join('\n').slice(0, LONG).trimEnd()}…` : text;
   return (
@@ -30,7 +32,7 @@ function MineBubble({ text }: { text: string }) {
   );
 }
 
-export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggleOriginal(messageId: string, show: boolean): void }) {
+export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggleOriginal(messageId: string, show: boolean): void; onOpenAttachment(messageId: string, part: number): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const lastId = props.items[props.items.length - 1];
   // Open at the newest message, and follow new ones.
@@ -72,6 +74,9 @@ export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggl
           return (
             <div key={item.id} className="msg msg--mine">
               <MineBubble text={item.text} />
+              {item.attachments.map((a, i) => (
+                <FileCard key={i} name={a.filename} size={a.size} onOpen={() => a.part !== undefined && props.onOpenAttachment(item.id, a.part)} />
+              ))}
               <span className="meta">{formatTime(item.at)}</span>
             </div>
           );
@@ -84,17 +89,9 @@ export function Timeline(props: { items: TimelineItem[]; group: boolean; onToggl
             <Avatar person={item.from} size="sm" />
             <div className="msg__col">
               {showAuthor && props.group && <span className="msg__author">{item.from.name || item.from.address}</span>}
-              <div className="bubble bubble--theirs">{item.text}</div>
+              {item.text.trim() && <div className="bubble bubble--theirs">{item.text}</div>}
               {item.attachments.map((a, i) => (
-                <div key={i} className="attachment">
-                  <span className="file-icon" aria-hidden="true">
-                    {fileExt(a.filename)}
-                  </span>
-                  <span className="msg__col" style={{ gap: 2 }}>
-                    <strong className="ellipsis">{a.filename}</strong>
-                    <span className="meta">{formatSize(a.size)}</span>
-                  </span>
-                </div>
+                <FileCard key={i} name={a.filename} size={a.size} onOpen={() => a.part !== undefined && props.onOpenAttachment(item.id, a.part)} />
               ))}
               <div className="msg__foot">
                 <span className="meta">{formatTime(item.at)}</span>

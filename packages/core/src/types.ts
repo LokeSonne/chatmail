@@ -36,6 +36,17 @@ export interface AttachmentMeta {
   mimeType: string;
   size: number;
   contentId?: string;
+  /** Position among the message's MIME attachments; used to extract it from the raw mail. */
+  part?: number;
+  /** Shown inside the HTML body (signature logos, pasted images), not a file the sender attached. */
+  inline?: boolean;
+}
+
+/** A file to send. */
+export interface OutgoingAttachment {
+  filename: string;
+  mimeType: string;
+  content: Uint8Array;
 }
 
 export type FeedLabel = 'person' | 'feed';

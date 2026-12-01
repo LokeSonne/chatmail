@@ -1,6 +1,6 @@
 import type { SqlDriver } from './driver.ts';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Tables marked "derived" are rebuilt from raw mail plus the event log and can be
@@ -138,5 +138,6 @@ export async function migrate(db: SqlDriver): Promise<DbCapabilities> {
     fts = false;
   }
   await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(SCHEMA_VERSION)]);
-  return { fts, rebuild: from === 2 || from === 3 };
+  // 5: attachments record whether they are inline images, which needs re-parsing the raw cache.
+  return { fts, rebuild: from >= 2 && from <= 4 };
 }

@@ -1,6 +1,6 @@
 import { shortName, type Address, type ConversationSummary, type RecipientChip, type ReplyDefaults, type TimelineItem } from '@chatmail/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Backend, TopicInfo } from './backend/backend.ts';
+import type { Backend, FileInfo, TopicInfo } from './backend/backend.ts';
 import { Composer } from './components/Composer.tsx';
 import { ConversationList } from './components/ConversationList.tsx';
 import { Details } from './components/Details.tsx';
@@ -15,7 +15,7 @@ interface Open {
   timeline: TimelineItem[];
   topics: TopicInfo[];
   people: Address[];
-  files: { name: string; size: number; at: number }[];
+  files: FileInfo[];
   topicId: string | undefined;
   defaults: ReplyDefaults;
 }
@@ -307,6 +307,7 @@ export function App({ backend }: { backend: Backend }) {
               items={open.timeline}
               group={conversation.kind !== 'person' || open.people.length > 1}
               onToggleOriginal={(messageId, show) => void backend.log({ kind: 'trim.override', messageId, showOriginal: show })}
+              onOpenAttachment={(messageId, part) => void act('Opening the attachment', backend.openAttachment(messageId, part))}
             />
             {open.topicId && (
               <Composer
@@ -320,8 +321,8 @@ export function App({ backend }: { backend: Backend }) {
                   void backend.log({ kind: 'recipient.role', topicId: open.topicId!, address: chip.address.address, role: chip.role === 'to' ? 'cc' : 'to' })
                 }
                 onReplyAll={() => void backend.log({ kind: 'bcc.replyAll', topicId: open.topicId!, enabled: true })}
-                onSend={async (text, newTopic) => {
-                  await backend.send({ conversationKey: conversation.key, topicId: open.topicId!, ...(newTopic ? { newTopic } : {}), chips: open.defaults.chips, text });
+                onSend={async (text, newTopic, files) => {
+                  await backend.send({ conversationKey: conversation.key, topicId: open.topicId!, ...(newTopic ? { newTopic } : {}), chips: open.defaults.chips, text, attachments: files });
                   setTopicChoice({ ...topicChoice, [conversation.key]: '' });
                 }}
               />
@@ -332,7 +333,15 @@ export function App({ backend }: { backend: Backend }) {
         )}
       </main>
 
-      {open && <Details topics={open.topics} people={open.people} files={open.files} demo={backend.account.demo} />}
+      {open && (
+        <Details
+          topics={open.topics}
+          people={open.people}
+          files={open.files}
+          demo={backend.account.demo}
+          onOpen={(messageId, part) => void act('Opening the attachment', backend.openAttachment(messageId, part))}
+        />
+      )}
     </div>
   );
 }

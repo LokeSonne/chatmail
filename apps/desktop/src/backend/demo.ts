@@ -18,9 +18,14 @@ interface Demo {
   body: string;
   /** Gmail labels; defaults to INBOX (read). */
   labels?: string[];
+  attachments?: { filename: string; mimeType: string; content: string }[];
 }
 
 const ME = `You <${DEMO_SELF}>`;
+
+/** A tiny valid one-page PDF, so opening the demo attachment works. */
+const DEMO_PDF =
+  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 40 100 Td (Floor plan, 4th floor, rev 3) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
 
 const mails: Demo[] = [
   {
@@ -48,6 +53,7 @@ const mails: Demo[] = [
     subject: 'Revised floor plan — 4th floor',
     date: '2025-12-01T10:31:00Z',
     body: 'Hi! Here’s rev 3 with the meeting room moved to the window side, as discussed.\n\nSent from my iPhone',
+    attachments: [{ filename: 'Floorplan_4F_rev3.pdf', mimeType: 'application/pdf', content: DEMO_PDF }],
   },
   {
     id: 'kitchen-1@lindqvist-ark.dk',
@@ -158,10 +164,14 @@ function toEml(m: Demo): string {
     ...(m.inReplyTo ? [`In-Reply-To: <${m.inReplyTo}>`, `References: <${m.inReplyTo}>`] : []),
     ...Object.entries(m.headers ?? {}).map(([k, v]) => `${k}: ${v}`),
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: 8bit',
   ];
-  return `${headers.join('\r\n')}\r\n\r\n${m.body.replace(/\n/g, '\r\n')}\r\n`;
+  const text = ['Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', m.body.replace(/\n/g, '\r\n')].join('\r\n');
+  if (!m.attachments?.length) return `${[...headers, text].join('\r\n')}\r\n`;
+  const b = 'demo-boundary';
+  const files = m.attachments.map((a) =>
+    [`Content-Type: ${a.mimeType}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', btoa(a.content)].join('\r\n'),
+  );
+  return [...headers, `Content-Type: multipart/mixed; boundary="${b}"`, '', `--${b}`, text, ...files.map((f) => `--${b}\r\n${f}`), `--${b}--`, ''].join('\r\n');
 }
 
 /** Demo mail as raw MIME, oldest first. */

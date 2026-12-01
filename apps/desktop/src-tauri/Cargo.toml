@@ -21,3 +21,4 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "linux-
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
+base64 = "0.22"
