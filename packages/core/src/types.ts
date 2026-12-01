@@ -54,4 +54,6 @@ export interface TrimResult {
 export interface FeedResult {
   label: FeedLabel;
   confidence: number;
+  /** Why: the signals that fired, in plain words. Shown to the user and kept in the decision. */
+  signals?: string[];
 }

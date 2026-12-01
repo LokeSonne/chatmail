@@ -30,11 +30,13 @@ export function App({ backend }: { backend: Backend }) {
   const [notice, setNotice] = useState<string | undefined>(backend.notice);
   const [signingIn, setSigningIn] = useState(false);
   const [version, setVersion] = useState(0);
+  const [stats, setStats] = useState<Awaited<ReturnType<Backend['stats']>>>();
 
   useEffect(() => backend.onChange(() => setVersion((v) => v + 1)), [backend]);
 
   useEffect(() => {
     void backend.conversations().then(setAll);
+    void backend.stats().then(setStats);
   }, [backend, version]);
 
   useEffect(() => {
@@ -140,7 +142,42 @@ export function App({ backend }: { backend: Backend }) {
         </div>
       )}
 
-      <ConversationList title={box === 'chats' ? 'Chats' : 'Feeds'} items={items} selected={selected} query={query} onQuery={setQuery} onSelect={setSelected} />
+      <ConversationList
+        title={box === 'chats' ? 'Chats' : 'Feeds'}
+        items={items}
+        selected={selected}
+        query={query}
+        onQuery={setQuery}
+        onSelect={setSelected}
+        empty={
+          stats && (
+            <div className="list__empty">
+              {syncing ? (
+                <p>Syncing… {syncing}</p>
+              ) : stats.messages === 0 ? (
+                <p>No mail synced yet.</p>
+              ) : (
+                <>
+                  <p>
+                    Synced {stats.messages} messages{stats.oldest ? ` from ${new Date(stats.oldest).toLocaleDateString()} to ${new Date(stats.newest!).toLocaleDateString()}` : ''}: {stats.fromPeople} from people,{' '}
+                    {stats.sent} sent by you, {stats.feeds} newsletters and notifications.
+                  </p>
+                  {box === 'chats' &&
+                    (stats.fromPeople === 0 && stats.sent === 0 ? (
+                      <p>
+                        None of it looks like a person writing to you, and none of it was sent by you. If a feed is really a person, open it in Feeds and choose{' '}
+                        <strong>Move to Chats</strong>.
+                      </p>
+                    ) : (
+                      <p>Every chat has been moved to Feeds. Open one in Feeds and choose <strong>Move to Chats</strong> to bring it back.</p>
+                    ))}
+                  {stats.rawCached > stats.messages && <p>{stats.rawCached - stats.messages} downloaded messages are not processed yet. Choose Sync to finish.</p>}
+                </>
+              )}
+            </div>
+          )
+        }
+      />
 
       <main className="chat">
         {conversation && open ? (
@@ -149,8 +186,19 @@ export function App({ backend }: { backend: Backend }) {
               <Avatar person={conversation.members[0]} size="md" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h2 className="chat__title ellipsis">{conversation.title}</h2>
-                <div className="chat__sub ellipsis">{open.people.map((p) => p.name || p.address).join(', ')}</div>
+                <div className="chat__sub ellipsis">
+                  {conversation.label === 'feed'
+                    ? conversation.placement.byUser
+                      ? 'In Feeds because you moved it here'
+                      : `In Feeds because it ${conversation.placement.signals.join(', ') || 'looks automated'}`
+                    : open.people.map((p) => p.name || p.address).join(', ')}
+                </div>
               </div>
+              {conversation.senders.length > 0 && (
+                <button className="button" onClick={() => void backend.moveSenders(conversation.senders, conversation.label === 'feed' ? 'person' : 'feed')}>
+                  {conversation.label === 'feed' ? 'Move to Chats' : 'Move to Feeds'}
+                </button>
+              )}
             </header>
             <Timeline
               items={open.timeline}

@@ -105,7 +105,7 @@ describe('feed heuristics', () => {
 
   it('treats a plain message from a person as a person', async () => {
     const m = await parseMime(eml({ ...base, id: '1@x', from: 'sofie@g.com' }));
-    expect(classifyFeedHeuristic(feedFeatures(m))).toEqual({ label: 'person', confidence: 0.9 });
+    expect(classifyFeedHeuristic(feedFeatures(m))).toEqual({ label: 'person', confidence: 0.9, signals: [] });
   });
 
   it('is unsure about a single weak signal', async () => {

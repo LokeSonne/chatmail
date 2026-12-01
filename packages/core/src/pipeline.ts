@@ -123,7 +123,9 @@ export async function processMessage(message: ParsedMessage, ctx: PipelineContex
     let modelVersion: string | undefined;
     feed = classifyFeedHeuristic(features);
     if (feed.confidence < MODEL_THRESHOLD && ctx.feedModel) {
+      const signals = feed.signals ?? [];
       feed = await ctx.feedModel.predict(features);
+      feed = { ...feed, signals: [...signals, `feed classifier ${ctx.feedModel.version}`] };
       modelVersion = ctx.feedModel.version;
     }
     feedProvisional = true;

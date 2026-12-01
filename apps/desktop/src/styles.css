@@ -203,6 +203,10 @@ a {
   font-size: var(--cm-font-size-md);
 }
 
+.list__empty p {
+  margin: 0 0 var(--cm-space-3);
+}
+
 .row {
   display: flex;
   gap: var(--cm-space-3);

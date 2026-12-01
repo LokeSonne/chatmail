@@ -48,15 +48,21 @@ export function feedFeatures(message: ParsedMessage): FeedFeatures {
  * the pipeline sends on to the feed classifier when one is installed.
  */
 export function classifyFeedHeuristic(f: FeedFeatures): FeedResult {
+  const signals: string[] = [];
   let score = 0;
-  if (f.listUnsubscribe) score += 3;
-  if (f.precedenceBulk) score += 3;
-  if (f.bulkSenderHeader) score += 3;
-  if (f.feedbackId) score += 2;
-  if (f.autoSubmitted) score += 2;
-  if (f.noReplySender) score += 2;
-  if (f.listId) score += 1;
-  if (f.hasHtmlOnly) score += 1;
+  const hit = (on: boolean, points: number, why: string) => {
+    if (!on) return;
+    score += points;
+    signals.push(why);
+  };
+  hit(f.listUnsubscribe, 3, 'has an unsubscribe link (List-Unsubscribe)');
+  hit(f.precedenceBulk, 3, 'marked as bulk mail (Precedence)');
+  hit(f.bulkSenderHeader, 3, 'sent by a bulk-email service');
+  hit(f.feedbackId, 2, 'has a bulk-sender Feedback-ID');
+  hit(f.autoSubmitted, 2, 'sent automatically (Auto-Submitted)');
+  hit(f.noReplySender, 2, `sent from a no-reply or notification address`);
+  hit(f.listId, 1, 'sent to a mailing list (List-Id)');
+  hit(f.hasHtmlOnly, 1, 'HTML only, no plain-text part');
 
   let label: FeedLabel;
   let confidence: number;
@@ -70,5 +76,5 @@ export function classifyFeedHeuristic(f: FeedFeatures): FeedResult {
     label = score >= 2 ? 'feed' : 'person';
     confidence = 0.6;
   }
-  return { label, confidence };
+  return { label, confidence, signals };
 }

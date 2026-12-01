@@ -80,10 +80,13 @@ describe('pipeline', () => {
     await processRaw(eml({ id: 'n1@b', from: 'Brew <news@brew.com>', subject: 'Today', date: d(1), body: 'News', headers: { 'List-Unsubscribe': '<mailto:u@brew.com>' } }), ctx);
     let list = await listConversations(ctx.store, materialize(await ctx.store.events()), SELF);
     expect(list[0]!.label).toBe('feed');
+    expect(list[0]!.placement).toEqual({ byUser: false, signals: ['has an unsubscribe link (List-Unsubscribe)', 'sent from a no-reply or notification address'] });
+    expect(list[0]!.senders).toEqual(['news@brew.com']);
     const override: UserEvent = { id: 'u1', deviceId: 'dev-a', ts: 5_000, kind: 'feed.override', sender: 'news@brew.com', label: 'person' };
     await ctx.store.appendEvents([override], false);
     list = await listConversations(ctx.store, materialize(await ctx.store.events()), SELF);
     expect(list[0]!.label).toBe('person');
+    expect(list[0]!.placement.byUser).toBe(true);
   });
 
   it('asks the feed model only when the heuristics are unsure', async () => {

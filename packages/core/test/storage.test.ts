@@ -36,6 +36,7 @@ describe('raw mail storage', () => {
     const ctx = { store, self: SELF, deviceId: 'd' };
     await processRaw((await store.raw('g1'))!, ctx, { id: 'g1' });
     const [chat] = await listConversations(store, materialize(await store.events()), SELF);
+    expect(await store.stats()).toMatchObject({ messages: 1, sent: 0, fromPeople: 1, feeds: 0, rawCached: 1 });
     expect(chat).toMatchObject({ title: 'Sofie Hansen', currentTopic: 'Dinner on Friday?', preview: 'Æble? Friday at 19:00.' });
   });
 

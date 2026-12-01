@@ -192,6 +192,18 @@ export class Backend {
     return out.reverse();
   }
 
+  stats() {
+    return this.store.stats();
+  }
+
+  /** Moves everyone who wrote in a chat to Chats or Feeds. Synced as the user's own choice. */
+  async moveSenders(senders: string[], label: 'person' | 'feed'): Promise<void> {
+    const ts = Date.now();
+    const events = senders.map((sender, i) => ({ id: crypto.randomUUID(), deviceId: this.ctx.deviceId, ts: ts + i, kind: 'feed.override', sender, label }) as LogEvent);
+    await this.store.appendEvents(events, false);
+    await this.changed();
+  }
+
   async searchConversations(query: string): Promise<Set<string>> {
     return new Set((await this.store.search(query)).map((m) => m.conversationKey));
   }

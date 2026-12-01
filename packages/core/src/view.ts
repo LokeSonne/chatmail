@@ -1,6 +1,6 @@
 import { displayName, isSelf, shortName, uniqueAddresses } from './address.ts';
 import type { Store, StoredMessage, TopicRow } from './db/store.ts';
-import { effectiveTopic, roleKey, type ViewState } from './events/materialize.ts';
+import { decisionKey, effectiveTopic, roleKey, type ViewState } from './events/materialize.ts';
 import { applyTrim } from './trim/heuristics.ts';
 import type { Address, AttachmentMeta, FeedLabel } from './types.ts';
 
@@ -15,6 +15,10 @@ export interface ConversationSummary {
   currentTopic: string;
   bcc: boolean;
   snoozedUntil?: number;
+  /** Why the chat is where it is: the user's own choice, or the signals behind the latest decision. */
+  placement: { byUser: boolean; signals: string[] };
+  /** Everyone who has written to the user in this chat; "Move to Chats/Feeds" applies to them. */
+  senders: string[];
 }
 
 export type TimelineItem =
@@ -63,6 +67,10 @@ export async function listConversations(store: Store, state: ViewState, self: Re
     const shownTopic = shownTopicId === last.topicId ? topic : await store.topic(shownTopicId);
     const preview = visibleText(last, state).text.split('\n').find((l) => l.trim()) ?? '';
     const snooze = state.snoozes.get(c.key);
+    const senders = [...new Set(messages.filter((m) => !m.outgoing).map((m) => m.from.address))];
+    const byUser = !!lastIncoming && state.feedOverrides.has(lastIncoming.from.address);
+    const decided = lastIncoming ? state.decisions.get(decisionKey(lastIncoming.id, 'feed')) : undefined;
+    const signals = decided?.step === 'feed' ? (decided.result.signals ?? []) : [];
     out.push({
       key: c.key,
       kind: c.kind,
@@ -74,6 +82,8 @@ export async function listConversations(store: Store, state: ViewState, self: Re
       currentTopic: shownTopic ? topicName(state, shownTopic) : '',
       bcc: !!lastIncoming?.bcc,
       ...(snooze ? { snoozedUntil: snooze } : {}),
+      placement: { byUser, signals },
+      senders,
     });
   }
   return out.sort((a, b) => b.lastMessageAt - a.lastMessageAt);

@@ -260,6 +260,30 @@ export class Store {
     return this.db.all<MembershipRow>(`SELECT * FROM membership_event WHERE conversation_key = ? ORDER BY at`, [key]);
   }
 
+  /** What sync has stored so far, for the empty states and diagnostics. */
+  async stats(): Promise<{ messages: number; sent: number; fromPeople: number; feeds: number; oldest: number | null; newest: number | null; rawCached: number }> {
+    const row = await first<{ messages: number; sent: number; fromPeople: number; feeds: number; oldest: number | null; newest: number | null }>(
+      this.db,
+      `SELECT COUNT(*) AS messages,
+              COALESCE(SUM(CASE WHEN outgoing = 1 THEN 1 ELSE 0 END), 0) AS sent,
+              COALESCE(SUM(CASE WHEN outgoing = 0 AND feed_label = 'person' THEN 1 ELSE 0 END), 0) AS fromPeople,
+              COALESCE(SUM(CASE WHEN outgoing = 0 AND feed_label = 'feed' THEN 1 ELSE 0 END), 0) AS feeds,
+              MIN(date) AS oldest, MAX(date) AS newest
+       FROM message`,
+    );
+    const raw = await first<{ n: number }>(this.db, `SELECT COUNT(*) AS n FROM raw_message`);
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      messages: n(row?.messages),
+      sent: n(row?.sent),
+      fromPeople: n(row?.fromPeople),
+      feeds: n(row?.feeds),
+      oldest: row?.oldest == null ? null : n(row.oldest),
+      newest: row?.newest == null ? null : n(row.newest),
+      rawCached: n(raw?.n),
+    };
+  }
+
   async search(query: string, limit = 50): Promise<StoredMessage[]> {
     if (!this.capabilities.fts) {
       const like = `%${query.replace(/[%_]/g, (c) => `\\${c}`)}%`;

@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { ConversationSummary } from '@chatmail/core';
 import { Avatar, formatTime, Icon } from './ui.tsx';
 
@@ -8,6 +9,8 @@ export function ConversationList(props: {
   query: string;
   onQuery(q: string): void;
   onSelect(key: string): void;
+  /** Shown instead of the default text when the list is empty and there is no search. */
+  empty?: React.ReactNode;
 }) {
   return (
     <section className="list" aria-label="Conversations">
@@ -20,7 +23,7 @@ export function ConversationList(props: {
         </label>
       </div>
       <div className="list__items">
-        {props.items.length === 0 && <p className="list__empty">{props.query ? 'No conversations match.' : 'Nothing here yet.'}</p>}
+        {props.items.length === 0 && (props.query || !props.empty ? <p className="list__empty">{props.query ? 'No conversations match.' : 'Nothing here yet.'}</p> : props.empty)}
         {props.items.map((c) => (
           <button key={c.key} className="row" aria-current={c.key === props.selected} onClick={() => props.onSelect(c.key)}>
             <Avatar person={c.members[0]} label={c.kind === 'group' ? c.members.map((m) => m.name[0] ?? m.address[0]).slice(0, 2).join('').toUpperCase() : undefined} size="lg" />
