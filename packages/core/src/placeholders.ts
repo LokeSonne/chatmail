@@ -62,3 +62,34 @@ export function shownAttachments(attachments: AttachmentMeta[]): AttachmentMeta[
     return true;
   });
 }
+
+/**
+ * Characters that never show: zero-width space/joiners, word joiner, BOM, soft hyphen,
+ * combining grapheme joiner, Mongolian vowel separator. Newsletters pad their hidden
+ * preview line with hundreds of these (often between non-breaking spaces).
+ */
+const INVISIBLE = /[​-‍⁠-⁤﻿­͏᠎]/g;
+/** Spaces that look like a space: non-breaking, en/em, thin, ideographic and similar. */
+const ODD_SPACES = /[   -   　]/g;
+
+/**
+ * Tidies whitespace for display: removes invisible characters, turns unusual
+ * spaces into plain ones, drops trailing spaces, and collapses runs of blank
+ * lines into one. Visible text is never changed.
+ */
+export function tidyWhitespace(text: string): string {
+  const lines = text
+    .replace(INVISIBLE, '')
+    .replace(ODD_SPACES, ' ')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+$/, ''));
+  const out: string[] = [];
+  for (const l of lines) {
+    if (l.trim() === '') {
+      if (out.length > 0 && out[out.length - 1] !== '') out.push('');
+    } else out.push(l);
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  return out.join('\n');
+}

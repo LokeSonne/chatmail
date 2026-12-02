@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shownAttachments, stripImagePlaceholders } from '../src/placeholders.ts';
+import { shownAttachments, stripImagePlaceholders, tidyWhitespace } from '../src/placeholders.ts';
 import type { AttachmentMeta } from '../src/types.ts';
 
 describe('image placeholders in plain text', () => {
@@ -30,5 +30,20 @@ describe('embedded images shown with a message', () => {
       a('screenshot.png', 300_000, true),
     ]);
     expect(shown.map((x) => x.filename)).toEqual(['report.pdf', 'group-poll.png', 'screenshot.png']);
+  });
+});
+
+describe('whitespace in displayed text', () => {
+  it('removes newsletter preview padding (zero-width and non-breaking spaces)', () => {
+    const padding = Array.from({ length: 200 }, () => '‌ ').join('') + '͏ ­';
+    const text = `Log på e-Boks for at læse din post fra offentlige myndigheder og private virksomheder\n${padding}\n \n\n\n​\n   \n${padding}\n`;
+    expect(tidyWhitespace(text)).toBe('Log på e-Boks for at læse din post fra offentlige myndigheder og private virksomheder');
+  });
+
+  it('keeps one blank line between paragraphs and never changes visible text', () => {
+    expect(tidyWhitespace('\n\nHi Erik,\n\n\n\n\nGlass, please.   \n \nBest,\nLoke\n\n')).toBe('Hi Erik,\n\nGlass, please.\n\nBest,\nLoke');
+    const plain = 'Line one\n\nLine two\n  indented stays';
+    expect(tidyWhitespace(plain)).toBe(plain);
+    expect(tidyWhitespace('Pris: 499,95 kr.')).toBe('Pris: 499,95 kr.');
   });
 });
