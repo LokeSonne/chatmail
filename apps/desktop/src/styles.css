@@ -1210,6 +1210,21 @@ a {
   border: 1px solid var(--cm-color-border);
   background: var(--cm-color-surface-sunken);
   font-size: var(--cm-font-size-md);
+  width: 100%;
+  color: var(--cm-color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.topic-row:hover {
+  border-color: var(--cm-color-border-strong);
+}
+
+.topic-row[aria-current='true'] {
+  border-color: var(--cm-color-accent-soft-border);
+  background: var(--cm-color-accent-soft);
+  color: var(--cm-color-accent-soft-text);
+  font-weight: var(--cm-font-weight-semibold);
 }
 
 .person-row {

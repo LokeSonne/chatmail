@@ -2,17 +2,33 @@ import type { Address } from '@chatmail/core';
 import type { FileInfo, TopicInfo } from '../backend/backend.ts';
 import { Avatar, fileExt, formatSize, formatTime } from './ui.tsx';
 
-export function Details(props: { topics: TopicInfo[]; people: Address[]; files: FileInfo[]; demo: boolean; onOpen(messageId: string, part: number): void }) {
+export function Details(props: {
+  topics: TopicInfo[];
+  people: Address[];
+  files: FileInfo[];
+  demo: boolean;
+  onOpen(messageId: string, part: number): void;
+  /** The topic being read in the chat, highlighted. */
+  activeTopic: string | undefined;
+  /** Scrolls the chat to the start of a topic. */
+  onPickTopic(topicId: string): void;
+}) {
   return (
     <aside className="details" aria-label="Conversation details">
       {props.demo && <p className="demo-note">Demo mode: sample mail, processed by the real pipeline. Sign in from the desktop app to use your own Gmail.</p>}
       <section>
         <h3>Topics</h3>
         {props.topics.map((t) => (
-          <div key={t.id} className="topic-row">
+          <button
+            key={t.id}
+            className="topic-row"
+            aria-current={t.id === props.activeTopic ? 'true' : undefined}
+            title={`Go to ${t.name}`}
+            onClick={() => props.onPickTopic(t.id)}
+          >
             <span className="ellipsis">{t.name}</span>
             <span className="meta">{t.count}</span>
-          </div>
+          </button>
         ))}
       </section>
       <section>
