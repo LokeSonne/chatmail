@@ -7,7 +7,18 @@ An email client with a chat interface, where all mail is read and processed on t
 - Newsletters and notifications go to **Feeds**, away from people.
 - Replies are normal emails with correct threading headers, so recipients never need this app.
 
-See the architecture doc for the reasoning behind the design.
+## Documentation
+
+| Document | Covers |
+| --- | --- |
+| [Architecture](docs/architecture.md) | The client-only design, pipeline, storage, event log, providers, desktop shell. |
+| [Features](docs/features.md) | What the app does and the rules behind it. |
+| [Providers](docs/providers.md) | Gmail and Microsoft: how they're used, limits and quirks. |
+| [Development](docs/development.md) | Commands, tests, migrations, conventions. |
+| [Decisions](docs/decisions.md) | Why it's built this way, and the trade-offs. |
+| [History](docs/history.md) | What has been built so far, and the bugs found along the way. |
+| [Roadmap](docs/roadmap.md) | Done, next, and deferred. |
+| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents. |
 
 ## Repository layout
 
@@ -111,34 +122,7 @@ The models in `models.ts` are interfaces plus an ONNX Runtime adapter. No traine
 
 ## Status
 
-Phase 1 foundation:
-
-- [x] Design tokens with light and dark themes
-- [x] Core pipeline, event log, decision sync, encrypted segments
-- [x] SQLite schema with FTS5 search, and a LIKE fallback where FTS5 is missing
-- [x] Gmail client and sync (initial and incremental), Drive app folder, PKCE sign-in
-- [x] Desktop UI: chats, feeds, timeline, composer, topic picker, new topics, Bcc warning, full email writer, new message, Move to Chats/Feeds
-- [x] Tauri shell: SQL plugin, loopback OAuth, OS keychain
-- [x] Done (archive in Gmail), snooze, read and unread, with changes made in Gmail flowing back
-- [ ] Train and ship the feed and line ONNX models
-- [x] Attachments: open from the cached mail, attach by button or drag-and-drop, send up to Gmail's 25 MB
-- [x] Load older mail, 90 days (up to 500 messages) at a time
-- [x] Microsoft accounts through Microsoft Graph (sending limited to 3 MB per email)
-- [ ] **Sending large files from Microsoft accounts (option B).** Today the app sends a whole MIME message through Graph's `/me/sendMail`, which caps a request at 4 MB, about 3 MB of message. Photos are shrunk to chat size (option A, done), so this mainly affects large PDFs, videos and photos sent with *Use original*. The fix is Graph upload sessions:
-  1. Create the message as a draft: `POST /me/messages/{id}/createReply` (or `createReplyAll`) for a reply, so Outlook threads it, or `POST /me/messages` for a new email. Set the body and recipients with `PATCH`.
-  2. Attach each file: `POST …/attachments` for files under 3 MB, or `POST …/attachments/createUploadSession` and `PUT` the file in chunks (multiples of 320 KiB) for files up to 150 MB.
-  3. `POST /me/messages/{draftId}/send`.
-
-  Use it only when the MIME would exceed `GRAPH_MAX_SEND_BYTES`, keep `/sendMail` for everything else, and add the flow to the fake Graph server in `packages/core/test/graph.test.ts`. Trade-offs: Outlook builds those messages (not our MIME), threading relies on `createReply`, and each send takes several requests. Recipients' servers may still reject mail over about 25–35 MB.
-
-**With the second platform (mobile):**
-
-- [ ] Mobile app (Expo) and the doorbell server for push
-- [ ] Sync edits between devices: the encrypted event log in Drive's or OneDrive's app folder, with the recovery-passphrase setup. Until then, edits live in each device's local log.
-
-**Only if needed:**
-
-- [ ] Merge, split and rename topics from the UI, for when the automatic topic rules get it wrong (the core already supports merge and rename)
+Phase 1 (desktop, Gmail and Microsoft) works day to day. Not done yet: trained feed and line models, large attachments from Microsoft accounts (option B), the mobile app, push, and edit sync between devices. See the [Roadmap](docs/roadmap.md) for details, including the steps for option B.
 
 ## Third-party code
 
