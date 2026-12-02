@@ -638,7 +638,7 @@ a {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(0, 0, 0, 0.86);
+  background: var(--cm-color-scrim);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -652,7 +652,7 @@ a {
   align-items: center;
   gap: var(--cm-space-3);
   width: min(960px, 100%);
-  color: #ffffff;
+  color: var(--cm-color-on-scrim);
 }
 
 .lightbox__name {
@@ -666,7 +666,7 @@ a {
 }
 
 .lightbox .lightbox__close {
-  color: #ffffff;
+  color: var(--cm-color-on-scrim);
 }
 
 .lightbox__img {
@@ -674,7 +674,7 @@ a {
   max-height: calc(100% - 64px);
   object-fit: contain;
   border-radius: var(--cm-radius-md);
-  background: #ffffff;
+  background: var(--cm-color-image-backdrop);
 }
 
 .pending-file__thumb {

@@ -83,6 +83,11 @@ export interface ColorRoles {
   bubbleTheirs: string;
   onBubbleTheirs: string;
   overlay: string;
+  /** Full-screen backdrop behind the image viewer. */
+  scrim: string;
+  onScrim: string;
+  /** Shown behind transparent images in the image viewer. */
+  imageBackdrop: string;
 }
 
 export const themes: { light: ColorRoles; dark: ColorRoles } = {
@@ -118,6 +123,9 @@ export const themes: { light: ColorRoles; dark: ColorRoles } = {
     bubbleTheirs: palette.white,
     onBubbleTheirs: palette.gray900,
     overlay: 'rgba(21, 23, 28, 0.32)',
+    scrim: 'rgba(0, 0, 0, 0.86)',
+    onScrim: palette.white,
+    imageBackdrop: palette.white,
   },
   dark: {
     bg: palette.gray950,
@@ -151,6 +159,9 @@ export const themes: { light: ColorRoles; dark: ColorRoles } = {
     bubbleTheirs: palette.dark150,
     onBubbleTheirs: palette.dark900,
     overlay: 'rgba(0, 0, 0, 0.55)',
+    scrim: 'rgba(0, 0, 0, 0.86)',
+    onScrim: palette.white,
+    imageBackdrop: palette.white,
   },
 };
 
