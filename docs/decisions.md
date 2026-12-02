@@ -66,11 +66,24 @@ The main design decisions, why they were made, and what they cost.
 
 **Why:** Microsoft rejects token requests that carry an Origin header from apps registered as desktop apps (AADSTS90023), and a webview always adds one. The command only accepts Google's and Microsoft's token endpoints.
 
+## The name is Coast
+
+**Decision:** The app is called Coast. User-facing text, the window title, the app icon and the product name use it. Internal identifiers keep "chatmail": the bundle identifier `dev.chatmail.desktop`, the database file names, the keychain service, local storage keys, the `@chatmail/*` packages and the Rust crate names.
+
+**Why:** "Chatmail" is also the name of Delta Chat's relay servers. Coast fits the light, easy feel the app aims for (see [Brand](brand.md)). Changing the bundle identifier would move the app's data folder and keychain entries, so existing installs would lose their mail cache and sign-ins.
+
+**Cost:** The code and the product have different names. Trademarks and domains for "Coast" still need checking before a public release. The app name shown on Google's and Microsoft's sign-in consent screens is set in their developer consoles, not in this repository.
+
+## Fonts are bundled
+
+**Decision:** Inter and Bricolage Grotesque ship with the app as `@fontsource-variable` packages instead of loading from Google Fonts.
+
+**Why:** The app should work offline and make no requests that aren't needed to fetch mail. The CSP now allows fonts only from the app itself.
+
+**Cost:** A larger bundle (a few hundred KB of font files).
+
 ## Deferred by choice
 
 - **Edit sync between devices** waits until there is a second platform (mobile). The core supports it; the app doesn't use it yet.
 - **Topic merge, split and rename UI** is only built if the automatic topics turn out to need correcting.
 
-## Still open
-
-- **The name.** "Chatmail" is also the name of Delta Chat's relay servers, so the app will need another name.

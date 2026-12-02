@@ -77,9 +77,9 @@ fn accept_redirect(listener: TcpListener) -> Result<OAuthResult, String> {
         }
         let ok = params.contains_key("code");
         let body = if ok {
-            "<!doctype html><meta charset=utf-8><title>Signed in</title><p style=\"font-family:system-ui;padding:40px\">Signed in. You can close this tab and return to Chatmail.</p>"
+            "<!doctype html><meta charset=utf-8><title>Signed in</title><p style=\"font-family:system-ui;padding:40px\">Signed in. You can close this tab and return to Coast.</p>"
         } else {
-            "<!doctype html><meta charset=utf-8><title>Sign-in failed</title><p style=\"font-family:system-ui;padding:40px\">Sign-in was cancelled or failed. Return to Chatmail to try again.</p>"
+            "<!doctype html><meta charset=utf-8><title>Sign-in failed</title><p style=\"font-family:system-ui;padding:40px\">Sign-in was cancelled or failed. Return to Coast to try again.</p>"
         };
         let _ = write!(
             stream,
@@ -207,7 +207,7 @@ pub fn run() {
         .manage(OAuthListeners::default())
         .invoke_handler(tauri::generate_handler![oauth_listen, oauth_wait, keychain_get, keychain_set, keychain_delete, save_attachment, oauth_token])
         .run(tauri::generate_context!())
-        .expect("error while running Chatmail");
+        .expect("error while running Coast");
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ Instructions for AI coding agents working in this repository. People should star
 
 ## What this is
 
-A desktop email client that shows mail as chats. **Everything runs on the user's device:** the app calls Gmail and Microsoft Graph directly with the user's own OAuth token, and no server we run may ever see mail content. Don't add a feature that sends mail content, addresses or tokens anywhere else.
+Coast, a desktop email client that shows mail as chats. **Everything runs on the user's device:** the app calls Gmail and Microsoft Graph directly with the user's own OAuth token, and no server we run may ever see mail content. Don't add a feature that sends mail content, addresses or tokens anywhere else.
 
 Read [docs/architecture.md](docs/architecture.md) before changing the core.
 
@@ -55,6 +55,7 @@ These are the hard rules. The reasons, and step-by-step guides for common change
 - All provider requests go through the rate limiter and `authedFetch` (`http.ts`).
 
 **Desktop UI**
+- The brand (name, mark, colours, fonts) is in [docs/brand.md](docs/brand.md). The mark exists in three copies (`CoastMark`, `public/favicon.svg`, `src-tauri/icons/icon.svg`); keep them in sync.
 - Colours and font stacks come from design tokens only: `var(--cm-…)`, never raw values in components or CSS. New colours go in `packages/tokens/src/tokens.ts`, with light and dark variants.
 - Spacing, font sizes, radii, border widths and control heights use tokens too: `--cm-space-*` (including the half steps `0-5`, `1-5`, `2-5`, `3-5`), `--cm-font-size-*`, `--cm-radius-*`, `--cm-border-width-*` and `--cm-size-*`. Choose a token by what it means, not only by its value: don't use `--cm-size-avatar-md` for a 40px button just because both are 40px.
 - Raw `px` is only for one-off layout sizes with no reusable meaning, such as a menu's width or a max-width. If a value starts repeating, add a token for it instead.
