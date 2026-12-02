@@ -23,6 +23,7 @@ export function listIdOf(message: ParsedMessage): string | undefined {
  * Decides which chat a message that starts a new conversation thread belongs to.
  *
  * - Mailing list → one chat per list.
+ * - The user was Bcc'd → the sender's chat (replies go only to them by default).
  * - The people addressed directly (sender + To, minus the user) number two or more → a group chat for that set.
  * - Otherwise → the one person's chat; people on Cc are shown on the topic, not in the chat key.
  *
@@ -33,6 +34,9 @@ export function assignConversation(message: ParsedMessage, self: ReadonlySet<str
   const listId = listIdOf(message);
   if (listId) {
     return { key: `list:${listId}`, kind: 'list', members: [message.from].filter((a) => !isSelf(a, self)) };
+  }
+  if (wasBcc(message, self)) {
+    return { key: `person:${message.from.address}`, kind: 'person', members: [message.from] };
   }
   const outgoing = isSelf(message.from, self);
   const direct = uniqueAddresses(outgoing ? message.to : [message.from, ...message.to]).filter((a) => !isSelf(a, self));

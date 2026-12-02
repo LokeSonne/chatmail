@@ -31,6 +31,8 @@ export interface ParseOptions {
   /** Provider message ID (e.g. Gmail's `id`). Defaults to the Message-ID header. */
   id?: string;
   providerThreadId?: string;
+  sentByUser?: boolean;
+  labels?: string[];
 }
 
 /** Parses raw RFC 822 bytes or text into the fields the pipeline uses. */
@@ -49,6 +51,8 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
   return {
     id: options.id ?? messageId,
     ...(options.providerThreadId ? { providerThreadId: options.providerThreadId } : {}),
+    ...(options.sentByUser ? { sentByUser: true } : {}),
+    ...(options.labels?.length ? { labels: options.labels } : {}),
     messageId,
     ...(inReplyTo ? { inReplyTo } : {}),
     references,
@@ -61,13 +65,47 @@ export async function parseMime(raw: string | ArrayBuffer | Uint8Array, options:
     headers,
     text: normalizeNewlines(email.text ?? (email.html ? htmlToText(email.html) : '')),
     ...(email.html ? { html: email.html } : {}),
-    attachments: (email.attachments ?? []).map((a) => ({
-      filename: a.filename ?? 'attachment',
+    attachments: (email.attachments ?? []).map((a, part) => ({
+      filename: a.filename ?? defaultName(a.mimeType, part),
       mimeType: a.mimeType ?? 'application/octet-stream',
       size: typeof a.content === 'string' ? a.content.length : (a.content as ArrayBuffer | undefined)?.byteLength ?? 0,
       ...(a.contentId ? { contentId: a.contentId } : {}),
+      part,
+      inline: isInline(a as PostalAttachment, email.html),
     })),
   };
+}
+
+type PostalAttachment = { disposition?: string | null; related?: boolean; contentId?: string; mimeType?: string };
+
+/** Inline = shown in the HTML body (cid: images, signature logos), not a file the sender attached. */
+/**
+ * Inline = part of the body's layout, not a file someone attached: a part of
+ * multipart/related, or an image the HTML places with a `cid:` reference
+ * (signature logos, pasted screenshots).
+ *
+ * `Content-Disposition: inline` alone is not enough: iPhone and Apple Mail mark
+ * attached photos inline, and those must show as photos.
+ */
+function isInline(a: PostalAttachment, html: string | undefined): boolean {
+  if (a.related) return true;
+  if (!a.contentId) return false;
+  const cid = a.contentId.replace(/^<|>$/g, '');
+  return !!html && html.toLowerCase().includes(`cid:${cid.toLowerCase()}`);
+}
+
+function defaultName(mimeType: string | undefined, part: number): string {
+  const ext = mimeType?.split('/')[1]?.split(/[+;]/)[0];
+  return `attachment-${part + 1}${ext ? `.${ext}` : ''}`;
+}
+
+/** Extracts one attachment's bytes from raw MIME. `part` is `AttachmentMeta.part`. */
+export async function extractAttachment(raw: string | Uint8Array, part: number): Promise<{ filename: string; mimeType: string; content: Uint8Array }> {
+  const email = await PostalMime.parse(raw as string | ArrayBuffer);
+  const a = email.attachments?.[part];
+  if (!a) throw new Error(`attachment ${part} not found`);
+  const content = typeof a.content === 'string' ? new TextEncoder().encode(a.content) : new Uint8Array(a.content as ArrayBuffer);
+  return { filename: a.filename ?? defaultName(a.mimeType, part), mimeType: a.mimeType ?? 'application/octet-stream', content };
 }
 
 export function normalizeNewlines(text: string): string {

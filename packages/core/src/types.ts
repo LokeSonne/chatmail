@@ -10,6 +10,10 @@ export interface ParsedMessage {
   id: string;
   /** Provider thread ID, when the provider has one (Gmail does). */
   providerThreadId?: string;
+  /** The provider says the user sent this (Gmail's SENT label), whatever address it was sent from. */
+  sentByUser?: boolean;
+  /** Provider labels when known (Gmail: INBOX, UNREAD, SENT, …). Empty = unknown. */
+  labels?: string[];
   /** RFC 5322 Message-ID without angle brackets, lower-cased. */
   messageId: string;
   inReplyTo?: string;
@@ -32,6 +36,17 @@ export interface AttachmentMeta {
   mimeType: string;
   size: number;
   contentId?: string;
+  /** Position among the message's MIME attachments; used to extract it from the raw mail. */
+  part?: number;
+  /** Shown inside the HTML body (signature logos, pasted images), not a file the sender attached. */
+  inline?: boolean;
+}
+
+/** A file to send. */
+export interface OutgoingAttachment {
+  filename: string;
+  mimeType: string;
+  content: Uint8Array;
 }
 
 export type FeedLabel = 'person' | 'feed';
@@ -54,4 +69,6 @@ export interface TrimResult {
 export interface FeedResult {
   label: FeedLabel;
   confidence: number;
+  /** Why: the signals that fired, in plain words. Shown to the user and kept in the decision. */
+  signals?: string[];
 }
