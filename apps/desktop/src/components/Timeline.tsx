@@ -68,6 +68,10 @@ export function Timeline(props: {
   loadImage(messageId: string, part: number, size: number): Promise<string | undefined>;
   /** Which chat this is: opening a different chat starts at its newest message. */
   conversationKey: string;
+  /** Reports the topic being read: the last topic divider above the top of the view (the newest topic when at the bottom). */
+  onTopicInView?(topicId: string | undefined): void;
+  /** Scroll to the start of a topic. `n` changes on every request, so the same topic can be asked for twice. */
+  jumpTo?: { topicId: string; n: number };
 }) {
   const [view, setView] = useState<ImageView & { messageId: string }>();
   const ref = useRef<HTMLDivElement>(null);
@@ -112,11 +116,50 @@ export function Timeline(props: {
     return () => ro.disconnect();
   }, []);
 
+  // Which topic is in view: the last divider above the top of the view (a little slack for the
+  // divider itself), or the newest topic when the user is at the bottom.
+  const reported = useRef<string | undefined>(undefined);
+  const reportTopic = () => {
+    const el = ref.current;
+    if (!el || !props.onTopicInView) return;
+    const dividers = Array.from(el.querySelectorAll<HTMLElement>('[data-topic]'));
+    let current: string | undefined;
+    if (atBottom.current) current = dividers.at(-1)?.dataset['topic'];
+    else {
+      const top = el.getBoundingClientRect().top + 48;
+      for (const d of dividers) if (d.getBoundingClientRect().top <= top) current = d.dataset['topic'];
+      current ??= dividers[0]?.dataset['topic'];
+    }
+    if (current !== reported.current) {
+      reported.current = current;
+      props.onTopicInView(current);
+    }
+  };
+  useEffect(() => {
+    reported.current = undefined;
+    reportTopic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.conversationKey, lastKey]);
+
+  // Jump to the start of a topic (its first divider).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !props.jumpTo) return;
+    const divider = el.querySelector<HTMLElement>(`[data-topic="${CSS.escape(props.jumpTo.topicId)}"]`);
+    if (!divider) return;
+    atBottom.current = false;
+    // Position on screen relative to the scroll container, plus how far it is already scrolled.
+    const top = el.scrollTop + divider.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    el.scrollTo({ top, behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.jumpTo?.n]);
+
   const onScroll = () => {
     const el = ref.current;
     if (!el) return;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     if (atBottom.current) setUnseen(false);
+    reportTopic();
   };
 
   let lastAuthor: string | undefined;
@@ -128,7 +171,7 @@ export function Timeline(props: {
         if (item.type === 'topic') {
           lastAuthor = undefined;
           return (
-            <div key={`t-${item.topicId}-${item.at}`} className="divider">
+            <div key={`t-${item.topicId}-${item.at}`} className="divider" data-topic={item.topicId}>
               <div className="divider__label">
                 <span className="divider__name">{item.name}</span>
                 {item.parent && (

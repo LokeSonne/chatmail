@@ -32,6 +32,8 @@ export function App({ backend }: { backend: Backend }) {
   const [syncing, setSyncing] = useState<string>();
   const [notice, setNotice] = useState<string | undefined>(backend.notice);
   const [composing, setComposing] = useState(false);
+  const [topicInView, setTopicInView] = useState<string>();
+  const [jumpTo, setJumpTo] = useState<{ topicId: string; n: number }>();
   const [backfill, setBackfill] = useState<Awaited<ReturnType<Backend['backfill']>>>();
   const [loadingOlder, setLoadingOlder] = useState<string>();
   const [version, setVersion] = useState(0);
@@ -285,6 +287,8 @@ export function App({ backend }: { backend: Backend }) {
             </header>
             <Timeline
               conversationKey={conversation.key}
+              onTopicInView={setTopicInView}
+              jumpTo={jumpTo}
               items={open.timeline}
               group={conversation.kind !== 'person' || open.people.length > 1}
               onToggleOriginal={(messageId, show) => void backend.log({ kind: 'trim.override', messageId, showOriginal: show })}
@@ -323,6 +327,8 @@ export function App({ backend }: { backend: Backend }) {
           files={open.files}
           demo={backend.account.demo}
           onOpen={(messageId, part) => void act('Opening the attachment', backend.openAttachment(messageId, part))}
+          activeTopic={topicInView}
+          onPickTopic={(topicId) => setJumpTo({ topicId, n: Date.now() })}
         />
       )}
     </div>
