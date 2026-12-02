@@ -2,7 +2,7 @@ import { displayName, isSelf, shortName, uniqueAddresses } from './address.ts';
 import type { Store, StoredMessage, TopicRow } from './db/store.ts';
 import { decisionKey, effectiveTopic, roleKey, type ViewState } from './events/materialize.ts';
 import { applyTrim } from './trim/heuristics.ts';
-import { shownAttachments, stripImagePlaceholders } from './placeholders.ts';
+import { shownAttachments, stripImagePlaceholders, tidyWhitespace } from './placeholders.ts';
 import type { Address, AttachmentMeta, FeedLabel } from './types.ts';
 
 export interface ConversationSummary {
@@ -52,8 +52,8 @@ function topicName(state: ViewState, t: Pick<TopicRow, 'id' | 'name'>): string {
 
 /** Text shown for a message: trimmed unless the user chose to see the original. */
 export function visibleText(m: StoredMessage, state: ViewState): { text: string; showsOriginal: boolean } {
-  if (state.showOriginal.has(m.id)) return { text: stripImagePlaceholders(m.text.trim()), showsOriginal: true };
-  return { text: stripImagePlaceholders(applyTrim(m.text, m.kept)), showsOriginal: false };
+  if (state.showOriginal.has(m.id)) return { text: tidyWhitespace(stripImagePlaceholders(m.text.trim())), showsOriginal: true };
+  return { text: tidyWhitespace(stripImagePlaceholders(applyTrim(m.text, m.kept))), showsOriginal: false };
 }
 
 /** Chats or Feeds placement for a message, after the user's overrides. */
