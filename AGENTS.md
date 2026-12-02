@@ -56,7 +56,8 @@ These are the hard rules. The reasons, and step-by-step guides for common change
 
 **Desktop UI**
 - Colours and font stacks come from design tokens only: `var(--cm-…)`, never raw values in components or CSS. New colours go in `packages/tokens/src/tokens.ts`, with light and dark variants.
-- Use the token for a size (`--cm-space-*`, `--cm-font-size-*`, `--cm-radius-*`, `--cm-size-*`) whenever one fits. `styles.css` still has raw `px` values for hairline borders and one-off layout sizes; don't add new raw sizes where a token exists, and don't convert unrelated ones in passing.
+- Spacing, font sizes, radii, border widths and control heights use tokens too: `--cm-space-*` (including the half steps `0-5`, `1-5`, `2-5`, `3-5`), `--cm-font-size-*`, `--cm-radius-*`, `--cm-border-width-*` and `--cm-size-*`. Choose a token by what it means, not only by its value: don't use `--cm-size-avatar-md` for a 40px button just because both are 40px.
+- Raw `px` is only for one-off layout sizes with no reusable meaning, such as a menu's width or a max-width. If a value starts repeating, add a token for it instead.
 - Report progress and errors through `act()` in `App.tsx`. Never use `alert()`; it does nothing in the Tauri webview.
 - A new network host must be added to `src-tauri/capabilities/default.json` (HTTP scope) and the CSP in `src-tauri/tauri.conf.json`.
 - Token requests go through the Rust `oauth_token` command, which has an endpoint allow-list.

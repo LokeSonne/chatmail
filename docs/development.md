@@ -71,7 +71,7 @@ Binary data goes in as base64 text: the Tauri SQL plugin cannot store byte array
 
 ## Working on the desktop app
 
-- **Styles use design tokens.** Change the look in `packages/tokens/src/tokens.ts`; components reference `var(--cm-…)`. Light and dark values live side by side. Colours and font stacks always come from tokens. Sizes use a token whenever one fits; a few hairline borders and one-off layout sizes in `styles.css` are still raw `px`.
+- **Styles use design tokens.** Change the look in `packages/tokens/src/tokens.ts`; components reference `var(--cm-…)`. Light and dark values live side by side. Colours, font stacks, spacing, font sizes, radii, border widths and control heights all come from tokens. Pick a token by its meaning, not only its value. The only raw `px` values left in `styles.css` are one-off layout sizes (menu widths, max-widths, the file icon); when a value starts repeating, give it a token.
 - **Long work goes through `act()`** in `App.tsx`, which shows progress and errors in the app. Don't use `alert()`: it does nothing in Tauri's webview.
 - **New network hosts** need adding to the HTTP plugin scope (`src-tauri/capabilities/default.json`) and to the CSP (`src-tauri/tauri.conf.json`).
 - **Sync runs one at a time** (`running` in the backend); call `backend.sync()` and let it coalesce.

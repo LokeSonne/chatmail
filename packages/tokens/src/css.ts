@@ -1,4 +1,4 @@
-import { avatarColors, font, fontSize, fontWeight, lineHeight, radius, shadow, size, space, themes, type ColorRoles } from './tokens.ts';
+import { avatarColors, borderWidth, font, fontSize, fontWeight, lineHeight, radius, shadow, size, space, themes, type ColorRoles } from './tokens.ts';
 
 /** Converts camelCase or numeric keys to kebab-case CSS variable segments. */
 export function kebab(key: string): string {
@@ -28,6 +28,7 @@ function staticDeclarations(): string[] {
   for (const [k, v] of Object.entries(lineHeight)) lines.push(`${cssVarName('line-height', k)}: ${v};`);
   for (const [k, v] of Object.entries(space)) lines.push(`${cssVarName('space', k)}: ${px(v)};`);
   for (const [k, v] of Object.entries(radius)) lines.push(`${cssVarName('radius', k)}: ${px(v)};`);
+  for (const [k, v] of Object.entries(borderWidth)) lines.push(`${cssVarName('border-width', k)}: ${px(v)};`);
   for (const [k, v] of Object.entries(shadow)) lines.push(`${cssVarName('shadow', k)}: ${v};`);
   for (const [k, v] of Object.entries(size)) lines.push(`${cssVarName('size', k)}: ${px(v)};`);
   return lines;
