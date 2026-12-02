@@ -23,6 +23,14 @@ describe('tokens → CSS', () => {
     expect(Object.keys(themes.dark).sort()).toEqual(Object.keys(themes.light).sort());
   });
 
+  it('emits half-step spacing and border widths as valid custom properties', () => {
+    const css = toCss();
+    expect(css).toContain('--cm-space-1-5: 6px;');
+    expect(css).toContain('--cm-border-width-hairline: 1px;');
+    expect(css).toContain('--cm-border-width-focus: 2px;');
+    expect(css).not.toMatch(/--cm-[\w-]*\./);
+  });
+
   it('exposes typed var() references', () => {
     expect(v.color.accent).toBe('var(--cm-color-accent)');
     expect(v.space['4']).toBe('var(--cm-space-4)');

@@ -91,7 +91,7 @@ Every colour, size and font in the UI comes from `packages/tokens/src/tokens.ts`
 
 - `palette` holds raw colours. Components never use it directly.
 - `themes.light` and `themes.dark` map semantic roles (`text`, `surface`, `accent`, `bubbleMine`, …) to palette colours.
-- Type, spacing, radii, shadows and fixed sizes are shared by both themes.
+- Type, spacing, radii, border widths, shadows and fixed sizes are shared by both themes.
 
 At startup the desktop app turns the tokens into CSS custom properties (`--cm-color-accent`, `--cm-space-4`, `--cm-radius-bubble`, …), and `apps/desktop/src/styles.css` uses only those. To change the look, edit `tokens.ts`. To get a static stylesheet for other consumers:
 

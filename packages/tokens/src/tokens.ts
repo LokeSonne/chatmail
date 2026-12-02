@@ -83,6 +83,11 @@ export interface ColorRoles {
   bubbleTheirs: string;
   onBubbleTheirs: string;
   overlay: string;
+  /** Full-screen backdrop behind the image viewer. */
+  scrim: string;
+  onScrim: string;
+  /** Shown behind transparent images in the image viewer. */
+  imageBackdrop: string;
 }
 
 export const themes: { light: ColorRoles; dark: ColorRoles } = {
@@ -118,6 +123,9 @@ export const themes: { light: ColorRoles; dark: ColorRoles } = {
     bubbleTheirs: palette.white,
     onBubbleTheirs: palette.gray900,
     overlay: 'rgba(21, 23, 28, 0.32)',
+    scrim: 'rgba(0, 0, 0, 0.86)',
+    onScrim: palette.white,
+    imageBackdrop: palette.white,
   },
   dark: {
     bg: palette.gray950,
@@ -151,6 +159,9 @@ export const themes: { light: ColorRoles; dark: ColorRoles } = {
     bubbleTheirs: palette.dark150,
     onBubbleTheirs: palette.dark900,
     overlay: 'rgba(0, 0, 0, 0.55)',
+    scrim: 'rgba(0, 0, 0, 0.86)',
+    onScrim: palette.white,
+    imageBackdrop: palette.white,
   },
 };
 
@@ -168,6 +179,7 @@ export const font = {
 
 /** Font sizes in px. */
 export const fontSize = {
+  '2xs': 10,
   xs: 11,
   sm: 12,
   md: 13,
@@ -182,12 +194,19 @@ export const fontWeight = { regular: 400, medium: 500, semibold: 600, bold: 700 
 
 export const lineHeight = { tight: 1.25, normal: 1.5, relaxed: 1.6 } as const;
 
-/** Spacing scale in px (4 px base). */
+/**
+ * Spacing scale in px (4 px base). Keys are steps of 4 px; the `-5` keys are
+ * half steps (`1-5` = 1.5 steps = 6 px) for tight gaps and padding.
+ */
 export const space = {
   0: 0,
+  '0-5': 2,
   1: 4,
+  '1-5': 6,
   2: 8,
+  '2-5': 10,
   3: 12,
+  '3-5': 14,
   4: 16,
   5: 20,
   6: 24,
@@ -202,6 +221,8 @@ export const radius = {
   sm: 6,
   md: 10,
   lg: 12,
+  /** Rail items, attachment cards, person chips. */
+  tile: 14,
   xl: 16,
   bubble: 18,
   bubbleTail: 6,
@@ -214,9 +235,25 @@ export const shadow = {
   lg: '0 24px 64px rgba(21, 23, 28, 0.24)',
 } as const;
 
+/** Border and outline widths in px. */
+export const borderWidth = {
+  /** Dividers, card and input borders. */
+  hairline: 1,
+  /** Focus rings and the drop-target outline. */
+  focus: 2,
+} as const;
+
 /** Fixed sizes used by layout and touch targets, in px. */
 export const size = {
   touch: 44,
+  /** Heights of buttons, inputs and menu rows, largest to smallest. */
+  controlLg: 40,
+  controlMd: 36,
+  controlSm: 26,
+  controlXs: 24,
+  badge: 20,
+  badgeSm: 18,
+  railItem: 52,
   avatarSm: 28,
   avatarMd: 40,
   avatarLg: 44,
@@ -236,6 +273,7 @@ export const tokens = {
   lineHeight,
   space,
   radius,
+  borderWidth,
   shadow,
   size,
 } as const;
