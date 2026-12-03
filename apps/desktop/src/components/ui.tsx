@@ -1,6 +1,6 @@
 import { hashIndex, initials, type Address } from '@chatmail/core';
 import { avatarColors, v } from '@chatmail/tokens';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 export function Avatar({ person, label, size = 'md' }: { person?: Address; label?: string; size?: 'sm' | 'md' | 'lg' }) {
   const seed = person?.address ?? label ?? '?';
@@ -117,6 +117,32 @@ const icons = {
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;
+
+/** Three wave layers, back to front, each shifted half a wave. Same shapes as public/favicon.svg. */
+const waves = [
+  'M-64 120V74C-48 74 -48 58 -32 58C-16 58 -16 74 0 74C16 74 16 58 32 58C48 58 48 74 64 74C80 74 80 58 96 58C112 58 112 74 128 74C144 74 144 58 160 58C176 58 176 74 192 74V120Z',
+  'M-96 120V90C-80 90 -80 74 -64 74C-48 74 -48 90 -32 90C-16 90 -16 74 0 74C16 74 16 90 32 90C48 90 48 74 64 74C80 74 80 90 96 90C112 90 112 74 128 74C144 74 144 90 160 90V120Z',
+  'M-80 120V106C-64 106 -64 90 -48 90C-32 90 -32 106 -16 106C0 106 0 90 16 90C32 90 32 106 48 106C64 106 64 90 80 90C96 90 96 106 112 106C128 106 128 90 144 90V120Z',
+];
+
+/** The Coast mark: a low sun over layered waves, seen through a round window. */
+export function CoastMark({ size = 40 }: { size?: number }) {
+  const clip = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" className="coast-mark">
+      <clipPath id={clip}>
+        <circle cx="60" cy="60" r="60" />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <rect width="120" height="120" style={{ fill: v.color.logoSky }} />
+        <circle cx="80" cy="44" r="16" style={{ fill: v.color.logoSun }} />
+        <path d={waves[0]} style={{ fill: v.color.logoLagoon }} />
+        <path d={waves[1]} style={{ fill: v.color.logoSurf }} />
+        <path d={waves[2]} style={{ fill: v.color.logoDeep }} />
+      </g>
+    </svg>
+  );
+}
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (

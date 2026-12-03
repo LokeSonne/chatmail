@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- The Coast mark. Colours match the logo* roles in packages/tokens/src/tokens.ts. -->
+  <clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="120" height="120" fill="#D4F3FA"/>
+    <circle cx="80" cy="44" r="16" fill="#EBC06A"/>
+    <path fill="#8DCDE0" d="M-64 120V74C-48 74 -48 58 -32 58C-16 58 -16 74 0 74C16 74 16 58 32 58C48 58 48 74 64 74C80 74 80 58 96 58C112 58 112 74 128 74C144 74 144 58 160 58C176 58 176 74 192 74V120Z"/>
+    <path fill="#B5E2EE" d="M-96 120V90C-80 90 -80 74 -64 74C-48 74 -48 90 -32 90C-16 90 -16 74 0 74C16 74 16 90 32 90C48 90 48 74 64 74C80 74 80 90 96 90C112 90 112 74 128 74C144 74 144 90 160 90V120Z"/>
+    <path fill="#0B7FA3" d="M-80 120V106C-64 106 -64 90 -48 90C-32 90 -32 106 -16 106C0 106 0 90 16 90C32 90 32 106 48 106C64 106 64 90 80 90C96 90 96 106 112 106C128 106 128 90 144 90V120Z"/>
+  </g>
+</svg>

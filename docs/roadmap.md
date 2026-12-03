@@ -3,6 +3,7 @@
 ## Done (phase 1)
 
 - Design tokens with light and dark themes.
+- The name Coast, its mark and app icon, brand colours and bundled fonts (see [Brand](brand.md)).
 - Core pipeline: threading, topics, chats, person/feed sorting, trimming, membership changes.
 - Event log with decision events; encrypted segment sync in the core (not yet used by the app).
 - SQLite storage with a raw-mail cache, rebuilds, and full-text search.
@@ -15,7 +16,6 @@
 
 ## Next
 
-- [ ] **A new name** (see [Decisions](decisions.md#still-open)).
 - [ ] **Train and ship the feed and line models** (ONNX), for the cases the rules are unsure about.
 - [ ] **Sending large files from Microsoft accounts (option B).** Today the app sends a whole MIME message through Graph's `/me/sendMail`, which caps a request at 4 MB, about 3 MB of message. Photos are shrunk to chat size (option A, done), so this mainly affects large PDFs, videos and photos sent with *Use original*. The fix is Graph upload sessions:
   1. Create the message as a draft: `POST /me/messages/{id}/createReply` (or `createReplyAll`) for a reply, so Outlook threads it, or `POST /me/messages` for a new email. Set the body and recipients with `PATCH`.

@@ -44,7 +44,11 @@ The Topics panel highlights the topic in view, and clicking a topic scrolls the 
 
 Newsletter mail (for example e-Boks) pads its preview line with hundreds of invisible characters. Displayed text now drops invisible characters, normalises odd spaces and collapses blank lines.
 
+## The name and brand: Coast
+
+The app is renamed Coast, with a wave-and-sun mark, a new app icon, sea-blue colour tokens for both themes, and Bricolage Grotesque for headings. Fonts are now bundled instead of loaded from Google Fonts. Internal identifiers keep "chatmail" so existing installs keep their data (see [Decisions](decisions.md#the-name-is-coast)).
+
 ## Outside the code
 
-- **Name:** "Chatmail" is already used by Delta Chat's relay servers; a new name is still to be chosen.
+- **Name:** "Chatmail" is already used by Delta Chat's relay servers. The app is now called Coast (see [Brand](brand.md)).
 - **"via gmail.com" in Outlook:** mail sent from Gmail as an Outlook address shows as unverified, because Outlook's domain doesn't authorise Google to send for it. This is a Gmail setting, not an app bug (see [Providers](providers.md#sending-from-an-address-the-provider-cant-sign-for)).

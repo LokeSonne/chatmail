@@ -74,16 +74,8 @@ a {
 }
 
 .rail__logo {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--cm-radius-lg);
-  background: var(--cm-color-text);
-  color: var(--cm-color-surface);
   display: grid;
   place-items: center;
-  font-family: var(--cm-font-display);
-  font-weight: var(--cm-font-weight-semibold);
-  font-size: 18px;
   margin-bottom: var(--cm-space-3);
 }
 

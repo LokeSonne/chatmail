@@ -37,7 +37,7 @@ CI (`.github/workflows/ci.yml`) runs install, typecheck, test and the Vite build
 | `attachments.test.ts`, `placeholders.test.ts` | Attachment extraction, inline images, placeholders, whitespace tidying. |
 | `graph.test.ts` | The Microsoft provider against a fake Graph server. |
 | `aliases.test.ts` | Aliases, Bcc detection and the rebuild when your addresses change. |
-| `packages/tokens/test` | The CSS rendering of tokens. |
+| `packages/tokens/test` | The CSS rendering of tokens, and text contrast in both themes. |
 | `apps/desktop/test` | Photo shrinking; HEIC decoding (only runs when `HEIC_SAMPLE` points at a `.heic` file). |
 
 Helpers in `packages/core/test/helpers.ts`: `eml()` builds a raw email, `newContext()` gives an in-memory store, and `NodeSqliteDriver` adapts `node:sqlite`.
