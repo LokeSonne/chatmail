@@ -27,6 +27,7 @@ An email client with a chat interface, where all mail is read and processed on t
 | `packages/tokens` | Design tokens: colours, type, spacing, radii, shadows, sizes. The single source of truth for the look. |
 | `packages/core` | The shared TypeScript core: MIME parsing, the processing pipeline, the event log and its sync, SQLite schema and store, views, Gmail and Drive clients, OAuth (PKCE). |
 | `apps/desktop` | Desktop app: React + Vite UI in a Tauri shell. Runs in a browser too, in demo mode. |
+| `apps/site` | Static landing page for Coast (the working name), no build step. |
 | `apps/mobile` | Placeholder for the Expo app (phase 2). |
 | `services/doorbell` | Placeholder for the content-free push relay (phase 2). |
 

@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coast · Your mail as chats</title>
+<meta name="description" content="Coast shows your email as chats: people up front, newsletters in Feeds, quotes and signatures trimmed. Everything runs on your own device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root {
+    /* Coast palette (see the Coast brand exploration canvas) */
+    --foam: #D4F3FA;
+    --lagoon: #8DCDE0;
+    --deep: #0B7FA3;
+    --dusk: #2F7182;
+    --sun: #EBC06A;
+    --ink: #133447;
+
+    --bg: #F3FBFD;
+    --sky: #EAF8FC;
+    --surface: #FFFFFF;
+    --text: var(--ink);
+    --muted: #3B5A6C;
+    --line: #CFE6EE;
+    --accent: #0B6F8F;
+    --bubble-in: #E6F7FB;
+    --bubble-out: var(--deep);
+    --shadow: 0 24px 60px rgba(19, 52, 71, 0.22);
+
+    --display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+    --body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --wrap: 1180px;
+    --gutter: clamp(16px, 4vw, 40px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0E2836;
+      --sky: #133447;
+      --surface: #17394D;
+      --text: #EAF8FC;
+      --muted: #A9C7D3;
+      --line: #24506A;
+      --accent: #8DCDE0;
+      --bubble-in: #1E4559;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  a:hover { color: var(--text); }
+  img, svg { display: block; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+  .eyebrow {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1, h2, h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    margin: 0;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .skip { position: absolute; left: -999px; top: 8px; }
+  .skip:focus { left: 8px; z-index: 10; background: var(--surface); padding: 8px 12px; border-radius: 8px; }
+
+  /* Header */
+  .top { position: relative; z-index: 2; }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 22px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+  .brand span { font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+  .nav { display: flex; align-items: center; gap: 28px; }
+  .nav a { color: var(--text); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .nav a:hover { color: var(--deep); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 22px; border-radius: 12px;
+    font: 600 16px var(--body); text-decoration: none; border: 0; cursor: pointer;
+  }
+  .btn-primary { background: var(--deep); color: #FFFFFF; }
+  .btn-primary:hover { background: var(--dusk); color: #FFFFFF; }
+  .btn-quiet { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .btn-quiet:hover { box-shadow: inset 0 0 0 1.5px var(--deep); color: var(--text); }
+  .nav .btn { min-height: 44px; padding: 0 18px; font-size: 15px; color: #FFFFFF; }
+  .nav .btn:hover { color: #FFFFFF; }
+
+  /* Hero */
+  .hero { position: relative; background: var(--sky); overflow: hidden; }
+  .hero-inner {
+    position: relative; z-index: 1;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 56px; align-items: center;
+    padding-top: 48px; padding-bottom: 300px;
+  }
+  .hero-copy { display: flex; flex-direction: column; gap: 24px; }
+  .hero h1 { font-size: clamp(52px, 7.4vw, 104px); letter-spacing: -0.055em; line-height: 0.95; }
+  .hero .lede { margin: 0; font-size: clamp(18px, 1.6vw, 20px); color: var(--muted); max-width: 520px; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .note { margin: 0; font-size: 14px; color: var(--muted); }
+  .sea { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 340px; }
+  .sun {
+    position: absolute; right: 6%; bottom: 150px; width: 220px; height: 220px;
+    border-radius: 50%; background: var(--sun);
+  }
+
+  /* App window mockup */
+  .window {
+    background: var(--surface); border-radius: 16px; box-shadow: var(--shadow);
+    overflow: hidden; display: grid; grid-template-columns: 220px minmax(0, 1fr);
+    min-height: 430px; border: 1px solid var(--line);
+  }
+  .side { background: var(--bg); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 14px; }
+  .tabs { display: flex; gap: 4px; padding: 3px; border-radius: 9px; background: var(--line); }
+  .tabs span { flex: 1; text-align: center; font-size: 13px; font-weight: 500; padding: 6px 0; border-radius: 7px; color: var(--muted); }
+  .tabs .on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(19, 52, 71, 0.12); }
+  .chat-row { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 9px; }
+  .chat-row.on { background: var(--foam); color: var(--ink); }
+  .chat-row.on .sub { color: #3B5A6C; }
+  .av { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .row-text { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+  .row-text strong { font-size: 14px; font-weight: 600; line-height: 1.3; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A23E; flex-shrink: 0; }
+  .time { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .chat-row.on .time { color: #3B5A6C; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .main-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .main-head strong { font-family: var(--display); font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .chip { padding: 3px 9px; border-radius: 6px; background: var(--foam); color: var(--ink); font-size: 12px; font-weight: 500; }
+  .thread { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .topic { align-self: center; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; width: 100%; }
+  .topic::before, .topic::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .bubble { max-width: 82%; padding: 10px 14px; font-size: 14.5px; line-height: 1.5; }
+  .bubble.in { align-self: flex-start; background: var(--bubble-in); border-radius: 16px 16px 16px 4px; }
+  .bubble.out { align-self: flex-end; background: var(--bubble-out); color: #FFFFFF; border-radius: 16px 16px 4px 16px; }
+  .trimmed { align-self: flex-start; font-size: 12.5px; color: var(--muted); padding-left: 4px; }
+  .compose { margin: 0 20px 18px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 14px; font-size: 14px; color: var(--muted); }
+  .send { width: 32px; height: 32px; border-radius: 8px; background: var(--deep); display: grid; place-items: center; }
+
+  /* Sections */
+  section { padding: 104px 0; }
+  .section-head { display: flex; flex-direction: column; gap: 16px; max-width: 680px; margin-bottom: 56px; }
+  .section-head h2 { font-size: clamp(38px, 4.6vw, 60px); }
+  .section-head p { margin: 0; font-size: 19px; color: var(--muted); }
+
+  .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+  .feature-art { background: var(--sky); padding: 24px; min-height: 196px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .feature-body { padding: 26px 26px 30px; display: flex; flex-direction: column; gap: 10px; }
+  .feature h3 { font-size: 26px; letter-spacing: -0.025em; }
+  .feature p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .mini-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; font-weight: 500; }
+  .mini-row .tag { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 7px; border-radius: 5px; }
+  .tag-chat { background: var(--foam); color: var(--ink); }
+  .tag-feed { background: var(--lagoon); color: var(--ink); }
+
+  .divider { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--lagoon); }
+  .mini-bubble { align-self: flex-start; background: var(--surface); border-radius: 12px 12px 12px 4px; padding: 7px 11px; font-size: 13.5px; }
+  .mini-bubble.out { align-self: flex-end; background: var(--deep); color: #FFFFFF; border-radius: 12px 12px 4px 12px; }
+
+  .struck { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .struck s { text-decoration-color: var(--deep); text-decoration-thickness: 2px; opacity: 0.75; }
+  .kept { font-size: 14px; background: var(--surface); padding: 8px 12px; border-radius: 12px 12px 12px 4px; align-self: flex-start; }
+
+  /* Privacy band */
+  .privacy { background: var(--ink); color: #EAF8FC; position: relative; padding-top: 0; }
+  .privacy .band { width: 100%; height: 120px; background: var(--bg); }
+  .privacy .wrap { padding-top: 72px; }
+  .privacy .eyebrow { color: var(--lagoon); }
+  .privacy .section-head p { color: #A9C7D3; }
+  .privacy-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; border-top: 1px solid #2F5A70; padding-top: 32px; }
+  .privacy-grid h3 { font-size: 22px; letter-spacing: -0.02em; margin-bottom: 8px; color: #FFFFFF; }
+  .privacy-grid p { margin: 0; font-size: 15.5px; color: #A9C7D3; }
+  .icon { width: 44px; height: 44px; border-radius: 12px; background: #1E4559; display: grid; place-items: center; margin-bottom: 18px; }
+
+  /* Works with */
+  .works { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+  .providers { display: grid; gap: 14px; }
+  .provider { display: flex; align-items: center; gap: 16px; padding: 20px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .provider strong { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; display: block; line-height: 1.2; }
+  .provider span { font-size: 14.5px; color: var(--muted); }
+  .provider .badge { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--foam); flex-shrink: 0; }
+
+  /* Final call */
+  .final { background: var(--sky); position: relative; overflow: hidden; padding-bottom: 0; text-align: center; }
+  .final .wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 150px; position: relative; z-index: 1; }
+  .final h2 { font-size: clamp(44px, 6vw, 84px); letter-spacing: -0.05em; }
+  .final p { margin: 0; font-size: 19px; color: var(--muted); max-width: 560px; }
+  .final .sea { height: 160px; }
+  footer { background: var(--deep); color: #FFFFFF; }
+  footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 26px; font-size: 14px; }
+  footer a { color: #FFFFFF; }
+  footer a:hover { color: var(--foam); }
+  footer .links { display: flex; gap: 22px; flex-wrap: wrap; }
+
+  @media (max-width: 960px) {
+    .hero-inner { grid-template-columns: minmax(0, 1fr); padding-bottom: 260px; }
+    .features { grid-template-columns: minmax(0, 1fr); }
+    .privacy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .works { grid-template-columns: minmax(0, 1fr); }
+    .sun { width: 150px; height: 150px; bottom: 140px; }
+  }
+  @media (max-width: 640px) {
+    .nav a:not(.btn) { display: none; }
+    .window { grid-template-columns: minmax(0, 1fr); }
+    .side { display: none; }
+    .privacy-grid { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 72px 0; }
+    .sea { height: 220px; }
+    .hero-inner { padding-bottom: 200px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="disc"><circle cx="60" cy="60" r="58"></circle></clipPath>
+    <symbol id="mark" viewBox="0 0 120 120">
+      <g clip-path="url(#disc)">
+        <rect width="120" height="120" fill="#D4F3FA"></rect>
+        <circle cx="80" cy="44" r="16" fill="#EBC06A"></circle>
+        <path d="M-64 120 V74 C-48 74 -48 58 -32 58 C-16 58 -16 74 0 74 C16 74 16 58 32 58 C48 58 48 74 64 74 C80 74 80 58 96 58 C112 58 112 74 128 74 C144 74 144 58 160 58 C176 58 176 74 192 74 V120 Z" fill="#8DCDE0"></path>
+        <path d="M-96 120 V90 C-80 90 -80 74 -64 74 C-48 74 -48 90 -32 90 C-16 90 -16 74 0 74 C16 74 16 90 32 90 C48 90 48 74 64 74 C80 74 80 90 96 90 C112 90 112 74 128 74 C144 74 144 90 160 90 C176 90 176 74 192 74 C208 74 208 90 224 90 V120 Z" fill="#B5E2EE"></path>
+        <path d="M-80 120 V106 C-64 106 -64 90 -48 90 C-32 90 -32 106 -16 106 C0 106 0 90 16 90 C32 90 32 106 48 106 C64 106 64 90 80 90 C96 90 96 106 112 106 C128 106 128 90 144 90 C160 90 160 106 176 106 C192 106 192 90 208 90 C224 90 224 106 240 106 V120 Z" fill="#0B7FA3"></path>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="hero">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#" aria-label="Coast home">
+        <svg width="40" height="40" aria-hidden="true"><use href="#mark"></use></svg>
+        <span>coast</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#works-with">Gmail &amp; Outlook</a>
+        <a class="btn btn-primary" href="#get">Get Coast</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="sea" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-520 420 V154 C-390 154 -390 86 -260 86 C-130 86 -130 154 0 154 C130 154 130 86 260 86 C390 86 390 154 520 154 C650 154 650 86 780 86 C910 86 910 154 1040 154 C1170 154 1170 86 1300 86 C1430 86 1430 154 1560 154 C1690 154 1690 86 1820 86 C1950 86 1950 154 2080 154 V420 Z" fill="#8DCDE0"></path>
+    <path d="M-780 420 V214 C-650 214 -650 146 -520 146 C-390 146 -390 214 -260 214 C-130 214 -130 146 0 146 C130 146 130 214 260 214 C390 214 390 146 520 146 C650 146 650 214 780 214 C910 214 910 146 1040 146 C1170 146 1170 214 1300 214 C1430 214 1430 146 1560 146 C1690 146 1690 214 1820 214 C1950 214 1950 146 2080 146 C2210 146 2210 214 2340 214 V420 Z" fill="#D4F3FA"></path>
+    <path d="M-650 420 V274 C-520 274 -520 206 -390 206 C-260 206 -260 274 -130 274 C0 274 0 206 130 206 C260 206 260 274 390 274 C520 274 520 206 650 206 C780 206 780 274 910 274 C1040 274 1040 206 1170 206 C1300 206 1300 274 1430 274 C1560 274 1560 206 1690 206 C1820 206 1820 274 1950 274 C2080 274 2080 206 2210 206 C2340 206 2340 274 2470 274 V420 Z" fill="#0B7FA3"></path>
+    <path d="M-910 420 V334 C-780 334 -780 266 -650 266 C-520 266 -520 334 -390 334 C-260 334 -260 266 -130 266 C0 266 0 334 130 334 C260 334 260 266 390 266 C520 266 520 334 650 334 C780 334 780 266 910 266 C1040 266 1040 334 1170 334 C1300 334 1300 266 1430 266 C1560 266 1560 334 1690 334 C1820 334 1820 266 1950 266 C2080 266 2080 334 2210 334 V420 Z" fill="#8DCDE0"></path>
+    <path d="M-560 420 V384 C-430 384 -430 316 -300 316 C-170 316 -170 384 -40 384 C90 384 90 316 220 316 C350 316 350 384 480 384 C610 384 610 316 740 316 C870 316 870 384 1000 384 C1130 384 1130 316 1260 316 C1390 316 1390 384 1520 384 C1650 384 1650 316 1780 316 C1910 316 1910 384 2040 384 V420 Z" fill="#2F7182"></path>
+  </svg>
+
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">Email, as chats</p>
+      <h1>Coast through your email.</h1>
+      <p class="lede">Your mail as conversations with people. Newsletters wait in Feeds, quotes and signatures are trimmed away, and every message is read on your own device.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="#get">Get Coast</a>
+        <a class="btn btn-quiet" href="#features">See how it works</a>
+      </div>
+      <p class="note">For Gmail and Outlook. Desktop app, in development.</p>
+    </div>
+
+    <div class="window" role="img" aria-label="The Coast app: a chat list on the left, and a conversation with Maja Holm about lunch on Friday on the right.">
+      <div class="side">
+        <div class="tabs"><span class="on">Chats</span><span>Feeds · 12</span></div>
+        <div class="chat-row on">
+          <div class="av" style="background: var(--deep); color: #FFFFFF">MH</div>
+          <div class="row-text"><strong>Maja Holm <span class="time">10:42</span></strong><span class="sub">Table outside if it holds</span></div>
+        </div>
+        <div class="chat-row">
+          <div class="av" style="background: var(--lagoon); color: var(--ink)">ST</div>
+          <div class="row-text"><strong>Summer team <span class="dot"></span></strong><span class="sub">Jonas: I can bring speakers</span></div>
+        </div>
+        <div class="chat-row">
+          <div class="av" style="background: var(--dusk); color: #FFFFFF">AK</div>
+          <div class="row-text"><strong>Anders Krogh <span class="time">Mon</span></strong><span class="sub">Thanks, contract looks good</span></div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="main-head"><strong>Maja Holm</strong><span class="chip">Topic: Lunch on Friday?</span></div>
+        <div class="thread">
+          <div class="topic">Lunch on Friday?</div>
+          <div class="bubble in">Hi! Are we still on for lunch on Friday? I was thinking the place by the harbour.</div>
+          <div class="bubble out">Yes, Friday works. Noon?</div>
+          <div class="bubble in">Sounds great. I’ll book a table outside if the weather holds.</div>
+          <span class="trimmed">Signature and quoted reply hidden · <span style="color: var(--accent); text-decoration: underline">Show original</span></span>
+        </div>
+        <div class="compose">Reply to Maja…
+          <span class="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main id="main">
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">What changes</p>
+      <h2>Less inbox. More conversation.</h2>
+      <p>Coast reads the mail you already have and lays it out the way you think about it: by who you’re talking to.</p>
+    </div>
+
+    <div class="features">
+      <article class="feature">
+        <div class="feature-art" aria-hidden="true">
+          <div class="mini-row"><span class="av" style="width: 26px; height: 26px; font-size: 10px; background: var(--deep); color: #FFFFFF">MH</span>Maja Holm<span class="tag tag-chat">Chats</span></div>
+          <div class="mini-row"><span class="av" style="width: 26px; height: 26px; font-size: 10px; background: var(--dusk); color: #FFFFFF">AK</span>Anders Krogh<span class="tag tag-chat">Chats</span></div>
+          <div class="mini-row" style="opacity: 0.75"><span class="av" style="width: 26px; height: 26px; font-size: 10px; background: var(--lagoon); color: var(--ink)">W</span>Weekly digest<span class="tag tag-feed">Feeds</span></div>
+        </div>
+        <div class="feature-body">
+          <h3>People up front</h3>
+          <p>Mail from people lands in Chats. Newsletters, receipts and notifications go to Feeds. Coast tells you why each one is where it is, and one click moves a sender.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="feature-art" aria-hidden="true">
+          <div class="divider">Summer party</div>
+          <div class="mini-bubble">Saturday the 14th?</div>
+          <div class="mini-bubble out">Works for me</div>
+          <div class="divider">Summer party → Speakers</div>
+          <div class="mini-bubble">I can bring the speakers</div>
+        </div>
+        <div class="feature-body">
+          <h3>Topics, not threads</h3>
+          <p>Each chat holds its subjects as topics, shown as dividers in the timeline. When a subject drifts, Coast follows the rename, so a conversation stays in one place.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="feature-art" aria-hidden="true">
+          <div class="kept">See you at noon!</div>
+          <div class="struck"><s>Best regards, Maja Holm · +45 …</s><br><s>Sent from my iPhone</s><br><s>On Thu, Anders wrote: &gt; Are we still…</s></div>
+        </div>
+        <div class="feature-body">
+          <h3>Just the message</h3>
+          <p>Quoted replies, signatures and legal footers are trimmed, in English, Danish, German and more. The full original is always one click away.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" class="privacy">
+  <svg class="band" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-360 120 V58 C-270 58 -270 22 -180 22 C-90 22 -90 58 0 58 C90 58 90 22 180 22 C270 22 270 58 360 58 C450 58 450 22 540 22 C630 22 630 58 720 58 C810 58 810 22 900 22 C990 22 990 58 1080 58 C1170 58 1170 22 1260 22 C1350 22 1350 58 1440 58 C1530 58 1530 22 1620 22 C1710 22 1710 58 1800 58 V120 Z" fill="#8DCDE0"></path>
+    <path d="M-540 120 V84 C-450 84 -450 48 -360 48 C-270 48 -270 84 -180 84 C-90 84 -90 48 0 48 C90 48 90 84 180 84 C270 84 270 48 360 48 C450 48 450 84 540 84 C630 84 630 48 720 48 C810 48 810 84 900 84 C990 84 990 48 1080 48 C1170 48 1170 84 1260 84 C1350 84 1350 48 1440 48 C1530 48 1530 84 1620 84 C1710 84 1710 48 1800 48 C1890 48 1890 84 1980 84 V120 Z" fill="#2F7182"></path>
+    <path d="M-450 120 V110 C-360 110 -360 74 -270 74 C-180 74 -180 110 -90 110 C0 110 0 74 90 74 C180 74 180 110 270 110 C360 110 360 74 450 74 C540 74 540 110 630 110 C720 110 720 74 810 74 C900 74 900 110 990 110 C1080 110 1080 74 1170 74 C1260 74 1260 110 1350 110 C1440 110 1440 74 1530 74 C1620 74 1620 110 1710 110 C1800 110 1800 74 1890 74 C1980 74 1980 110 2070 110 V120 Z" fill="#133447"></path>
+  </svg>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Private by design</p>
+      <h2>Your mail stays on your device.</h2>
+      <p>There is no Coast server reading your email. The app talks to Gmail or Outlook directly, with your own sign-in, and does all its work on your computer.</p>
+    </div>
+    <div class="privacy-grid">
+      <div>
+        <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8DCDE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></div>
+        <h3>Processed locally</h3>
+        <p>Sorting, trimming and topics all run in the app, on your machine.</p>
+      </div>
+      <div>
+        <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8DCDE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></div>
+        <h3>Direct to your provider</h3>
+        <p>Coast calls Gmail and Microsoft with your own token. Nothing goes through us.</p>
+      </div>
+      <div>
+        <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8DCDE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></div>
+        <h3>Keys in your keychain</h3>
+        <p>Sign-in tokens are kept in your operating system’s keychain.</p>
+      </div>
+      <div>
+        <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8DCDE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"></ellipse><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"></path></svg></div>
+        <h3>Fast and offline</h3>
+        <p>Your mail is cached in a local database, so Coast opens instantly and reads offline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="works-with">
+  <div class="wrap works">
+    <div class="section-head" style="margin-bottom: 0">
+      <p class="eyebrow">Works with what you have</p>
+      <h2>Bring your Gmail or Outlook.</h2>
+      <p>No new address, no migration. Replies are normal emails with proper threading, so the people you write to never need Coast. Done and read state stay in step with your provider.</p>
+    </div>
+    <div class="providers">
+      <div class="provider">
+        <div class="badge"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0B7FA3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg></div>
+        <div><strong>Gmail</strong><span>Including your “Send mail as” addresses.</span></div>
+      </div>
+      <div class="provider">
+        <div class="badge"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0B7FA3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg></div>
+        <div><strong>Outlook &amp; Microsoft 365</strong><span>Outlook.com, Hotmail and work accounts.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="get" class="final">
+  <div class="wrap">
+    <svg width="88" height="88" aria-hidden="true"><use href="#mark"></use></svg>
+    <h2>Ready to coast?</h2>
+    <p>Coast is in development for the desktop. Download links will be here when the first release is ready.</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href="#get">[Download link]</a>
+      <a class="btn btn-quiet" href="#features">Read about the features</a>
+    </div>
+  </div>
+  <svg class="sea" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-360 120 V58 C-270 58 -270 22 -180 22 C-90 22 -90 58 0 58 C90 58 90 22 180 22 C270 22 270 58 360 58 C450 58 450 22 540 22 C630 22 630 58 720 58 C810 58 810 22 900 22 C990 22 990 58 1080 58 C1170 58 1170 22 1260 22 C1350 22 1350 58 1440 58 C1530 58 1530 22 1620 22 C1710 22 1710 58 1800 58 V120 Z" fill="#8DCDE0"></path>
+    <path d="M-540 120 V84 C-450 84 -450 48 -360 48 C-270 48 -270 84 -180 84 C-90 84 -90 48 0 48 C90 48 90 84 180 84 C270 84 270 48 360 48 C450 48 450 84 540 84 C630 84 630 48 720 48 C810 48 810 84 900 84 C990 84 990 48 1080 48 C1170 48 1170 84 1260 84 C1350 84 1350 48 1440 48 C1530 48 1530 84 1620 84 C1710 84 1710 48 1800 48 C1890 48 1890 84 1980 84 V120 Z" fill="#D4F3FA"></path>
+    <path d="M-450 120 V110 C-360 110 -360 74 -270 74 C-180 74 -180 110 -90 110 C0 110 0 74 90 74 C180 74 180 110 270 110 C360 110 360 74 450 74 C540 74 540 110 630 110 C720 110 720 74 810 74 C900 74 900 110 990 110 C1080 110 1080 74 1170 74 C1260 74 1260 110 1350 110 C1440 110 1440 74 1530 74 C1620 74 1620 110 1710 110 C1800 110 1800 74 1890 74 C1980 74 1980 110 2070 110 V120 Z" fill="#0B7FA3"></path>
+  </svg>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© Coast. Your mail, as chats.</span>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#works-with">Gmail &amp; Outlook</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
