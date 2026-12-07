@@ -29,7 +29,7 @@
 | `packages/core` | The shared TypeScript core: MIME parsing, the processing pipeline, the event log and its sync, SQLite schema and store, views, Gmail and Drive clients, OAuth (PKCE). |
 | `apps/desktop` | Desktop app: React + Vite UI in a Tauri shell. Runs in a browser too, in demo mode. |
 | `apps/site` | Static landing page for Coast (the working name), no build step. |
-| `apps/mobile` | Placeholder for the Expo app (phase 2). |
+| `apps/mobile` | The Expo app for iOS and Android (phase 2, in progress). |
 | `services/doorbell` | Placeholder for the content-free push relay (phase 2). |
 
 ## Getting started

@@ -2,3 +2,6 @@ packages:
   - "packages/*"
   - "apps/*"
   - "services/*"
+
+patchedDependencies:
+  postal-mime@2.7.6: patches/postal-mime@2.7.6.patch

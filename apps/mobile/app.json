@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Coast",
+    "slug": "coast",
+    "scheme": "coast",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "dev.chatmail.mobile"
+    },
+    "android": {
+      "package": "dev.chatmail.mobile"
+    },
+    "plugins": ["expo-dev-client", "expo-status-bar", "react-native-quick-crypto"]
+  }
+}

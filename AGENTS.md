@@ -13,7 +13,8 @@ Read [docs/architecture.md](docs/architecture.md) before changing the core.
 - `packages/tokens`: design tokens, rendered to `--cm-*` CSS variables.
 - `packages/core`: the pipeline, SQLite store, views, event log, providers (Gmail, Graph), OAuth helpers. Platform-neutral TypeScript.
 - `apps/desktop`: React + Vite UI and backend (`src/backend/backend.ts`), Tauri 2 shell in `src-tauri` (Rust).
-- `apps/mobile`, `services/doorbell`: placeholders.
+- `apps/mobile`: Expo app (React Native), in progress. `src/polyfills.ts` installs the globals the core needs.
+- `services/doorbell`: placeholder.
 
 ## Commands
 
@@ -33,7 +34,11 @@ pnpm test
 pnpm --filter @chatmail/desktop exec vite build
 ```
 
-Run the typecheck, tests and build before you commit; CI runs the same. `pnpm desktop` serves the demo at http://localhost:1420. Rust tests: `cargo test` in `apps/desktop/src-tauri`. They need the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, plus WebKitGTK on Linux); if those aren't installed, say that you didn't run them. CI doesn't run them either.
+```bash
+pnpm --filter @chatmail/mobile bundle
+```
+
+Run the typecheck, tests and builds before you commit; CI runs the same. The mobile bundle compiles the app to Hermes bytecode and needs no phone or simulator. `pnpm desktop` serves the demo at http://localhost:1420. Rust tests: `cargo test` in `apps/desktop/src-tauri`. They need the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, plus WebKitGTK on Linux); if those aren't installed, say that you didn't run them. CI doesn't run them either.
 
 Node 22+ is required (tests use `node:sqlite`).
 
@@ -43,6 +48,7 @@ These are the hard rules. The reasons, and step-by-step guides for common change
 
 **Core**
 - `packages/core` must stay portable: no Node-only or DOM-only APIs. Take `fetch`, the database driver and clocks as parameters.
+- The core may use the web-standard globals that `runtime.ts` checks (WebCrypto, `TextDecoder`, `atob`/`btoa`, `URLSearchParams`). If you use another global, add a check there and a polyfill in `apps/mobile/src/polyfills.ts`.
 - Everything in the derived tables must be computable from `raw_message`. If you change how mail is interpreted, existing users get the change through a rebuild, not a re-download. In `db/schema.ts`:
   1. Bump `SCHEMA_VERSION`.
   2. Add the migration statements to `migrate()` for the versions that need them.

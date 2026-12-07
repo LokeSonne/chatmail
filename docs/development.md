@@ -18,9 +18,11 @@ Run from the repository root:
 | `pnpm desktop` | Starts the UI in a browser at http://localhost:1420, in demo mode. |
 | `pnpm --filter @chatmail/desktop tauri dev` | Runs the real desktop app. Sign-in needs `apps/desktop/.env` (copy `.env.example`; see the [README](../README.md#running-the-desktop-app-with-your-mail)). |
 | `pnpm --filter @chatmail/desktop tauri build` | Builds an installable app. |
+| `pnpm --filter @chatmail/mobile bundle` | Bundles the mobile app for iOS and Android and compiles it to Hermes bytecode. Needs no phone or simulator. |
+| `pnpm --filter @chatmail/mobile ios` or `android` | Builds and runs the mobile app in a simulator or on a phone (needs Xcode or Android Studio; see `apps/mobile/README.md`). |
 | `cargo test` in `apps/desktop/src-tauri` | Runs the Rust tests (file names, token endpoint allow-list). |
 
-CI (`.github/workflows/ci.yml`) runs install, typecheck, test and the Vite build on every push and pull request.
+CI (`.github/workflows/ci.yml`) runs install, typecheck, test, the Vite build and the mobile bundle on every push and pull request.
 
 ## Tests
 
@@ -37,7 +39,9 @@ CI (`.github/workflows/ci.yml`) runs install, typecheck, test and the Vite build
 | `attachments.test.ts`, `placeholders.test.ts` | Attachment extraction, inline images, placeholders, whitespace tidying. |
 | `graph.test.ts` | The Microsoft provider against a fake Graph server. |
 | `aliases.test.ts` | Aliases, Bcc detection and the rebuild when your addresses change. |
+| `runtime.test.ts` | `checkRuntime()`, including React Native's `Blob` and Hermes' UTF-8-only `TextDecoder`. |
 | `packages/tokens/test` | The CSS rendering of tokens, and text contrast in both themes. |
+| `apps/mobile/test` | The mobile polyfills give the core what it needs. |
 | `apps/desktop/test` | Photo shrinking; HEIC decoding (only runs when `HEIC_SAMPLE` points at a `.heic` file). |
 
 Helpers in `packages/core/test/helpers.ts`: `eml()` builds a raw email, `newContext()` gives an in-memory store, and `NodeSqliteDriver` adapts `node:sqlite`.
@@ -48,7 +52,7 @@ Tests never call real Google or Microsoft servers; providers are tested against 
 
 ## Working on the core
 
-- **Keep it portable.** `packages/core` must not use Node-only or DOM-only APIs (except where a caller passes them in, like `fetch` and the database driver), so it can run in React Native later.
+- **Keep it portable.** `packages/core` must not use Node-only or DOM-only APIs (except where a caller passes them in, like `fetch` and the database driver), so it runs in React Native. It may use the web-standard globals that `runtime.ts` checks; the mobile app polyfills them (`apps/mobile/src/polyfills.ts`). A new global needs a check there and a polyfill.
 - **Derived data must come from the raw cache.** If you change how mail is interpreted, existing users get the change through a rebuild, not a re-download.
 - **Non-deterministic results are decisions.** Anything that could differ between devices or versions (models, heuristics that will change) should be recorded as a decision event, with `RULES_VERSION` (`version.ts`) bumped when the rules change.
 

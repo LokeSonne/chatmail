@@ -25,9 +25,10 @@ flowchart LR
 | Path | Contents |
 | --- | --- |
 | `packages/tokens` | Design tokens (colours, type, spacing, radii, shadows, sizes) and their CSS rendering. |
-| `packages/core` | Everything that is not UI: MIME parsing, the pipeline, the SQLite store, views, the event log and its encrypted sync, providers (Gmail, Microsoft Graph), OAuth helpers, rate limiting. Runs in browsers, Node and (later) React Native. |
+| `packages/core` | Everything that is not UI: MIME parsing, the pipeline, the SQLite store, views, the event log and its encrypted sync, providers (Gmail, Microsoft Graph), OAuth helpers, rate limiting. Runs in browsers, Node and React Native. |
 | `apps/desktop` | The desktop app: a React + Vite UI and its backend, in a Tauri 2 shell (`src-tauri`). Also runs in a plain browser as a demo. |
-| `apps/mobile`, `services/doorbell` | Placeholders for phase 2. |
+| `apps/mobile` | The Expo app for iOS and Android (phase 2, in progress). Installs the web-standard globals the core needs in `src/polyfills.ts`. |
+| `services/doorbell` | Placeholder for phase 2. |
 
 ## The processing pipeline
 
