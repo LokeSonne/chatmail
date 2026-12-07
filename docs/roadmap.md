@@ -17,8 +17,8 @@
 
 ## Next
 
-- [ ] **Train and ship the feed and line models** (ONNX), for the cases the rules are unsure about.
-- [ ] **Sending large files from Microsoft accounts (option B).** Today the app sends a whole MIME message through Graph's `/me/sendMail`, which caps a request at 4 MB, about 3 MB of message. Photos are shrunk to chat size (option A, done), so this mainly affects large PDFs, videos and photos sent with *Use original*. The fix is Graph upload sessions:
+- [ ] **Train and ship the feed and line models** (ONNX), for the cases the rules are unsure about ([#30](https://github.com/LokeSonne/chatmail/issues/30)).
+- [ ] **Sending large files from Microsoft accounts (option B,** [#29](https://github.com/LokeSonne/chatmail/issues/29)**).** Today the app sends a whole MIME message through Graph's `/me/sendMail`, which caps a request at 4 MB, about 3 MB of message. Photos are shrunk to chat size (option A, done), so this mainly affects large PDFs, videos and photos sent with *Use original*. The fix is Graph upload sessions:
   1. Create the message as a draft: `POST /me/messages/{id}/createReply` (or `createReplyAll`) for a reply, so Outlook threads it, or `POST /me/messages` for a new email. Set the body and recipients with `PATCH`.
   2. Attach each file: `POST …/attachments` for files under 3 MB, or `POST …/attachments/createUploadSession` and `PUT` the file in chunks (multiples of 320 KiB) for files up to 150 MB.
   3. `POST /me/messages/{draftId}/send`.
@@ -37,6 +37,4 @@
 
 ## Before a public release
 
-- [ ] Google's verification and security assessment for the Gmail scopes, and Microsoft publisher verification.
-- [ ] Code signing and auto-update for the desktop app.
-- [ ] HEVC patent licensing check, if HEIC conversion ships commercially.
+Tracked in GitHub issues, with a checklist in [#37: Production readiness for the first public release](https://github.com/LokeSonne/chatmail/issues/37). It covers Google and Microsoft verification, signing and auto-update, reliability, product gaps such as several accounts, and faster delivery with IMAP IDLE.
