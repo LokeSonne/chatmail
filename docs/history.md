@@ -48,6 +48,10 @@ Newsletter mail (for example e-Boks) pads its preview line with hundreds of invi
 
 The app is renamed Coast, with a wave-and-sun mark, a new app icon, sea-blue colour tokens for both themes, and Bricolage Grotesque for headings. Fonts are now bundled instead of loaded from Google Fonts. Internal identifiers keep "chatmail" so existing installs keep their data (see [Decisions](decisions.md#the-name-is-coast)).
 
+## Faster new mail and notifications
+
+The app checks for new mail every 10 seconds while its window is visible (it was every minute), every minute while it is hidden, and straight away on focus, when the network returns and after the computer wakes. New mail from people shows a desktop notification while the app is in the background, through the Tauri notification plugin. The demo gets a reply that arrives after start, to show both.
+
 ## Outside the code
 
 - **Name:** "Chatmail" is already used by Delta Chat's relay servers. The app is now called Coast (see [Brand](brand.md)).

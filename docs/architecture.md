@@ -18,7 +18,7 @@ flowchart LR
 
 - **The provider is the source of truth for mail.** The app keeps a local copy (the raw MIME of every downloaded message) and builds everything else from it.
 - **Tokens never leave the device.** Sign-in uses OAuth with PKCE; the refresh token lives in the OS keychain; access tokens live in memory.
-- **Our only planned server** is the "doorbell" (phase 2), which would relay content-free "new mail" pings for push notifications. It does not exist yet; the app checks for mail every minute instead.
+- **Our only planned server** is the "doorbell" (phase 2), which would relay content-free "new mail" pings for push notifications. It does not exist yet; the app checks for mail every 10 seconds while its window is visible, and every minute while it is hidden, instead.
 
 ## Repository layout
 

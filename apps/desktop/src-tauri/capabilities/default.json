@@ -13,6 +13,7 @@
     "sql:allow-load",
     "opener:default",
     "opener:allow-open-url",
+    "notification:default",
     {
       "identifier": "http:default",
       "allow": [

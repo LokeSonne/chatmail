@@ -45,8 +45,11 @@ import {
   attachmentsSize,
   MAX_ATTACHMENT_BYTES,
   base64,
+  mailAlerts,
+  type MailAlert,
+  type ProcessResult,
 } from '@chatmail/core';
-import { DEMO_SELF, demoMail } from './demo.ts';
+import { DEMO_ARRIVAL_MS, DEMO_SELF, demoArrival, demoMail } from './demo.ts';
 import { heicToJpeg, isHeic, webviewShowsHeic } from '../heic/convert.ts';
 import { SqlJsDriver } from './sqljs.ts';
 import { isTauri, keychainDelete, keychainGet, keychainSet, loopbackSignIn, TauriSqlDriver } from './tauri.ts';
@@ -179,6 +182,9 @@ export class Backend {
   private state: ViewState = materialize([]);
   private mail: MailProvider | undefined;
   private listeners = new Set<() => void>();
+  private mailListeners = new Set<(alerts: MailAlert[]) => void>();
+  /** Demo mode: when the sample mail was loaded, and whether the late message has arrived. */
+  private demoArrival: { due: number; done: boolean } | undefined;
 
   private constructor(
     readonly store: Store,
@@ -244,6 +250,20 @@ export class Backend {
     return () => this.listeners.delete(listener);
   }
 
+  /** Called after a sync that brought new mail worth a notification. */
+  onNewMail(listener: (alerts: MailAlert[]) => void): () => void {
+    this.mailListeners.add(listener);
+    return () => this.mailListeners.delete(listener);
+  }
+
+  /** Tells the listeners about new mail from `results`. Not called for the first sync or Load older mail. */
+  private async announce(results: ProcessResult[]) {
+    const ids = results.filter((r) => !r.skipped).map((r) => r.messageId);
+    if (ids.length === 0 || this.mailListeners.size === 0) return;
+    const alerts = await mailAlerts(this.store, this.state, this.ctx.self, ids, { now: Date.now() });
+    if (alerts.length) for (const l of this.mailListeners) l(alerts);
+  }
+
   private async changed() {
     await this.refreshState();
     for (const l of this.listeners) l();
@@ -255,6 +275,18 @@ export class Backend {
 
   private async loadDemo() {
     for (const m of demoMail()) await processRaw(m.raw, this.ctx, { id: m.id, labels: m.labels });
+    this.demoArrival = { due: Date.now() + DEMO_ARRIVAL_MS, done: false };
+  }
+
+  /** Demo mode's "sync": delivers the late sample message once it is due. */
+  private async syncDemo(): Promise<void> {
+    const arrival = this.demoArrival;
+    if (!arrival || arrival.done || Date.now() < arrival.due) return;
+    arrival.done = true;
+    const m = demoArrival(Date.now());
+    const result = await processRaw(m.raw, this.ctx, { id: m.id, labels: m.labels });
+    await this.changed();
+    await this.announce([result]);
   }
 
   // ── Reads ─────────────────────────────────────────────────────────────────
@@ -641,17 +673,21 @@ export class Backend {
   }
 
   sync(onProgress?: (fetched: number) => void): Promise<void> {
-    if (!this.mail) return Promise.resolve();
+    if (!this.mail) return this.account.demo ? this.syncDemo() : Promise.resolve();
     this.running ??= (async () => {
+      let results: ProcessResult[] = [];
+      // The first sync downloads up to 90 days of mail: none of it is news.
+      const firstSync = !(await this.store.cursor(this.account.address));
       try {
         await this.checkAliases();
-        await syncMail(this.mail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
+        results = await syncMail(this.mail!, this.ctx, { account: this.account.address, onProgress: (p) => onProgress?.(p.fetched) });
         // New sent mail can reveal an alias.
         await this.refreshSelf();
       } finally {
         this.running = undefined;
         await this.changed();
       }
+      if (!firstSync) await this.announce(results);
     })();
     return this.running;
   }
