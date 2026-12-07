@@ -504,7 +504,7 @@ export class Backend {
     const tokens = await step(`Exchanging the sign-in code with ${p.name}`, () =>
       exchangeCode(fetchImpl, { clientId, ...(p.clientSecret ? { clientSecret: p.clientSecret } : {}), code, verifier: pkce.verifier, redirectUri, server: p.server }),
     );
-    if (!tokens.refreshToken) throw new Error(`${p.name} did not return a refresh token. Remove Chatmail from your account’s connected apps and sign in again.`);
+    if (!tokens.refreshToken) throw new Error(`${p.name} did not return a refresh token. Remove Coast from your account’s connected apps and sign in again.`);
     const address = await step(`Reading your ${p.name} profile`, () => Backend.makeProvider(kind, async () => tokens.accessToken).address());
     await step('Saving the sign-in to the system keychain', async () => {
       await keychainSet(p.refreshKey, tokens.refreshToken!);

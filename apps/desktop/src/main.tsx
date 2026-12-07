@@ -1,3 +1,6 @@
+// Fonts are bundled so the app needs no font server and works offline.
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/inter';
 import { toCss } from '@chatmail/tokens';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

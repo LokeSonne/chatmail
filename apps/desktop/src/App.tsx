@@ -8,7 +8,7 @@ import { NewMessage } from './components/NewMessage.tsx';
 import { ChatActions } from './components/ChatActions.tsx';
 import { AccountMenu } from './components/AccountMenu.tsx';
 import { Timeline } from './components/Timeline.tsx';
-import { Avatar, Icon } from './components/ui.tsx';
+import { Avatar, CoastMark, Icon } from './components/ui.tsx';
 
 type Box = 'chats' | 'feeds' | 'done';
 
@@ -142,7 +142,7 @@ export function App({ backend }: { backend: Backend }) {
     <div className="app">
       <nav className="rail" aria-label="Mailboxes">
         <div className="rail__logo" aria-hidden="true">
-          m
+          <CoastMark size={40} />
         </div>
         <button className="rail__item" aria-current={box === 'chats' ? 'page' : undefined} onClick={() => setBox('chats')} aria-label={`Chats, ${chatUnread} unread`}>
           <Icon name="chat" size={20} />

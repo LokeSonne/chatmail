@@ -1,6 +1,6 @@
 # Architecture
 
-Chatmail is an email client that shows mail as chats. All mail is read and processed on the user's own device; no server we run ever sees message content.
+Coast is an email client that shows mail as chats. All mail is read and processed on the user's own device; no server we run ever sees message content.
 
 ## The client-only design
 

@@ -1,6 +1,6 @@
-# Chatmail
+# Coast
 
-An email client with a chat interface, where all mail is read and processed on the user's own devices. No server we run ever sees message content.
+*Coast through your email.* An email client with a chat interface, where all mail is read and processed on the user's own devices. No server we run ever sees message content.
 
 - Mail shows as conversations by person (or group, or list), with email subjects as **topics** inside each chat.
 - Quoted replies, signatures and legal footers are trimmed, with "Show original" one click away.
@@ -15,6 +15,7 @@ An email client with a chat interface, where all mail is read and processed on t
 | [Features](docs/features.md) | What the app does and the rules behind it. |
 | [Providers](docs/providers.md) | Gmail and Microsoft: how they're used, limits and quirks. |
 | [Development](docs/development.md) | Commands, tests, migrations, conventions. |
+| [Brand](docs/brand.md) | The name, the mark, colours and type. |
 | [Decisions](docs/decisions.md) | Why it's built this way, and the trade-offs. |
 | [History](docs/history.md) | What has been built so far, and the bugs found along the way. |
 | [Roadmap](docs/roadmap.md) | Done, next, and deferred. |
@@ -78,7 +79,7 @@ Sign-in opens your browser, and the app catches the redirect on a loopback port.
 
 The first sync fetches the last 90 days of mail, up to 500 messages. After that the app checks for new mail every minute and whenever its window gets focus, because push notifications need the doorbell server (phase 2). Mail Gmail labels as sent, and mail from any of your "Send mail as" addresses, counts as yours. On Microsoft accounts, mail in Sent Items counts as yours.
 
-**Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Chatmail is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once). Photos are shrunk before sending (see below), so most fit; larger files need Graph upload sessions, which are not built yet (see *Sending large files from Microsoft accounts* under Status).
+**Microsoft accounts.** Mail comes through Microsoft Graph as raw MIME, so threading, trimming and attachments behave exactly as with Gmail. Done moves mail to the Archive folder; read state follows Outlook. Junk, Deleted Items and Drafts are left out. Sending from Coast is limited to about 3 MB per email for now (Graph's limit for sending a whole message at once). Photos are shrunk before sending (see below), so most fit; larger files need Graph upload sessions, which are not built yet (see *Sending large files from Microsoft accounts* under Status).
 
 **Triage.** Done archives a chat in Gmail and moves it to the Done tab until someone writes again; archiving in Gmail itself counts too. Opening a chat marks it read in Gmail, and Mark unread undoes that. Read and archive changes made in Gmail elsewhere arrive with the next sync. Attachments open straight from the downloaded mail: the desktop app saves them to Downloads (never overwriting a file) and opens them.
 
@@ -101,6 +102,8 @@ pnpm --filter @chatmail/tokens build
 ```
 
 That writes `packages/tokens/dist/tokens.css`. React Native will use the same `tokens` object directly.
+
+The name, mark, brand colours and fonts are described in [Brand](docs/brand.md).
 
 ## How the core works
 

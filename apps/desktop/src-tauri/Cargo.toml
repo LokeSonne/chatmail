@@ -1,7 +1,7 @@
 [package]
 name = "chatmail-desktop"
 version = "0.0.0"
-description = "Chatmail desktop app"
+description = "Coast desktop app"
 edition = "2021"
 publish = false
 

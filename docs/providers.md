@@ -1,6 +1,6 @@
 # Providers
 
-Chatmail talks to the mail provider directly from the device, using the user's own OAuth token. Each provider implements `MailProvider` (`packages/core/src/provider.ts`) and maps its read and folder state to the labels `INBOX`, `SENT` and `UNREAD`.
+Coast talks to the mail provider directly from the device, using the user's own OAuth token. Each provider implements `MailProvider` (`packages/core/src/provider.ts`) and maps its read and folder state to the labels `INBOX`, `SENT` and `UNREAD`.
 
 Setup steps for both providers are in the [README](../README.md#running-the-desktop-app-with-your-mail).
 

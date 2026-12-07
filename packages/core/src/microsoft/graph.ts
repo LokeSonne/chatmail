@@ -179,7 +179,7 @@ export class GraphProvider implements MailProvider {
   async send(mime: string): Promise<{ id?: string; threadId?: string }> {
     const bytes = new TextEncoder().encode(mime);
     if (bytes.byteLength > this.maxSendBytes) {
-      throw new Error(`This email is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB; Outlook accounts can send up to 3 MB from Chatmail for now.`);
+      throw new Error(`This email is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB; Outlook accounts can send up to 3 MB from Coast for now.`);
     }
     await this.call('/me/sendMail', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: base64(bytes) });
     return {};
