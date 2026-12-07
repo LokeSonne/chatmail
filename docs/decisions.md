@@ -8,7 +8,7 @@ The main design decisions, why they were made, and what they cost.
 
 **Why:** The user should not have to trust a third party with their email.
 
-**Cost:** No server-side push (the app checks every minute until the doorbell exists), each device does its own processing, and sync between devices needs the encrypted event log. Google requires a security assessment for restricted Gmail scopes before a public release; while the app is in Testing, only listed users can sign in.
+**Cost:** No server-side push (the app checks every 10 seconds while visible, and every minute while hidden, until the doorbell exists), each device does its own processing, and sync between devices needs the encrypted event log. Google requires a security assessment for restricted Gmail scopes before a public release; while the app is in Testing, only listed users can sign in.
 
 ## Keep the raw mail, derive the rest
 

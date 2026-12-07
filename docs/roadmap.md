@@ -13,6 +13,7 @@
 - Attachments: open, attach, drag and drop; image previews, HEIC conversion, photos sent at chat size.
 - Topic panel that follows the chat and jumps to topics.
 - Tidier text: no image placeholders or invisible padding.
+- Faster checks for new mail (10 seconds while visible) and desktop notifications for mail from people.
 
 ## Next
 

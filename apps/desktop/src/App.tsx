@@ -9,8 +9,16 @@ import { ChatActions } from './components/ChatActions.tsx';
 import { AccountMenu } from './components/AccountMenu.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { Avatar, CoastMark, Icon } from './components/ui.tsx';
+import { allowNotifications, needsAsking, showAlerts } from './notify.ts';
 
 type Box = 'chats' | 'feeds' | 'done';
+
+/** How often to check for new mail while the window is visible, and while it is hidden. */
+const CHECK_VISIBLE_MS = 10_000;
+const CHECK_HIDDEN_MS = 60_000;
+const TICK_MS = 5_000;
+/** Ticks further apart than this mean the computer slept. */
+const WAKE_GAP_MS = 30_000;
 
 interface Open {
   timeline: TimelineItem[];
@@ -111,8 +119,9 @@ export function App({ backend }: { backend: Backend }) {
     if (markedUnread.current && markedUnread.current !== selected) markedUnread.current = undefined;
   }, [selected]);
 
-  async function sync() {
-    setSyncing('Syncing…');
+  /** Syncs. Background checks stay quiet in the rail unless they fetch something. */
+  async function sync(manual = false) {
+    if (manual) setSyncing('Syncing…');
     try {
       await backend.sync((n) => setSyncing(`Fetched ${n}`));
       setNotice(undefined);
@@ -123,20 +132,69 @@ export function App({ backend }: { backend: Backend }) {
     }
   }
 
-  // No push yet (the doorbell server is phase 2): check for new mail on start, every minute, and when the window gets focus.
-  // An incremental check costs 2 Gmail quota units.
+  // No push yet (the doorbell server is phase 2), so the app checks for new mail: every 10 seconds while
+  // the window is visible, every minute while it is hidden, and at once on focus, when the network comes
+  // back and after the computer wakes. A check costs 2 Gmail quota units or one Graph request; both are
+  // far inside the per-user limits. Hidden webviews slow timers to about once a minute anyway.
   useEffect(() => {
-    if (backend.account.demo) return;
-    void sync();
-    const every = setInterval(() => void sync(), 60_000);
-    const onFocus = () => void sync();
-    window.addEventListener('focus', onFocus);
+    let last = 0;
+    let tick = Date.now();
+    const check = (now = false) => {
+      if (!navigator.onLine) return;
+      const gap = document.visibilityState === 'visible' ? CHECK_VISIBLE_MS : CHECK_HIDDEN_MS;
+      if (!now && Date.now() - last < gap) return;
+      last = Date.now();
+      void sync();
+    };
+    check(true);
+    const every = setInterval(() => {
+      // A long gap between ticks means the computer slept.
+      const woke = Date.now() - tick > WAKE_GAP_MS;
+      tick = Date.now();
+      check(woke);
+    }, TICK_MS);
+    const now = () => check(true);
+    const onVisible = () => document.visibilityState === 'visible' && check(true);
+    window.addEventListener('focus', now);
+    window.addEventListener('online', now);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(every);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', now);
+      window.removeEventListener('online', now);
+      document.removeEventListener('visibilitychange', onVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend]);
+
+  // Notifications for new mail from people, while the window is in the background.
+  useEffect(() => {
+    // The app asks the operating system at start; a browser only lets a page ask after a click or key press.
+    if (!backend.account.demo) void allowNotifications();
+    const ask = () => needsAsking() && void allowNotifications();
+    window.addEventListener('pointerdown', ask, { once: true });
+    window.addEventListener('keydown', ask, { once: true });
+    const off = backend.onNewMail((alerts) => {
+      if (document.hasFocus()) return;
+      void showAlerts(alerts, (key) => void openChat(key));
+    });
+    return () => {
+      off();
+      window.removeEventListener('pointerdown', ask);
+      window.removeEventListener('keydown', ask);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backend]);
+
+  /** Shows a chat, e.g. from a notification. Without a key, shows the chat list. */
+  async function openChat(key: string | undefined) {
+    const list = await backend.conversations();
+    setAll(list);
+    setQuery('');
+    const c = key ? list.find((x) => x.key === key) : undefined;
+    setBox(c?.label === 'feed' ? 'feeds' : 'chats');
+    if (c) setSelected(c.key);
+  }
 
   return (
     <div className="app">
@@ -160,7 +218,7 @@ export function App({ backend }: { backend: Backend }) {
         </button>
         <div className="rail__spacer" />
         {!backend.account.demo && (
-          <button className="rail__item" onClick={() => void sync()} disabled={!!syncing} title={syncing ?? 'Sync now'}>
+          <button className="rail__item" onClick={() => void sync(true)} disabled={!!syncing} title={syncing ?? 'Sync now'}>
             <Icon name="sync" size={20} />
             {syncing ? '…' : 'Sync'}
           </button>

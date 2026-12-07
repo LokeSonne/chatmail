@@ -73,8 +73,15 @@ The app treats as "you": the signed-in address, the provider's aliases (Gmail "S
 ## Syncing
 
 - The first sync downloads the last 90 days, up to 500 messages (`sync.ts`). **Load older mail** goes further back in steps.
-- The app checks for new mail on start, every minute, and when the window gets focus. **Sync** in the account menu does it now.
+- The app checks for new mail on start, every 10 seconds while the window is visible and every minute while it is hidden (`App.tsx`). It also checks straight away on focus, when the network comes back and after the computer wakes. A check costs 2 Gmail quota units or one Graph request, far inside the per-user limits. Background checks don't show in the rail unless they fetch mail. **Sync** in the rail checks now.
 - Everything is cached locally, so the app opens instantly and works offline for reading.
+
+## Notifications
+
+- New mail shows a desktop notification while the app's window is in the background (`alerts.ts`, `notify.ts`). Only unread mail from people is announced: not Feeds, not mail you sent, not mail already read or archived elsewhere, and not snoozed chats. Mail older than a day (for example after a long time offline) and the first sync stay quiet.
+- One notification per chat: the sender and the first line of the trimmed text, or "3 new messages." when several arrive. Group chats name the sender. More than three chats at once become one summary.
+- The text goes only to the operating system's notification centre. Whether it shows on the lock screen is an operating system setting.
+- The app asks for permission at start. In the browser (demo mode) the page asks after the first click or key press, and clicking a notification opens the chat. The desktop notification plugin can't report clicks yet, so in the app a click only brings Coast forward on systems that do that.
 
 ## Attachments and images
 
@@ -89,4 +96,4 @@ Full-text search over the local copy (SQLite FTS5).
 
 ## Demo mode
 
-Without a sign-in, the app shows sample mail that exercises these features: topic renames, a group chat, a Bcc, feeds, attachments, membership changes.
+Without a sign-in, the app shows sample mail that exercises these features: topic renames, a group chat, a Bcc, feeds, attachments, membership changes. About 20 seconds after start, a reply from Sofie arrives, to show new mail coming in and its notification.

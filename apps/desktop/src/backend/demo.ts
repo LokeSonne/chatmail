@@ -198,3 +198,19 @@ export function demoMail(): { id: string; raw: string; labels: string[] }[] {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((m) => ({ id: m.id, raw: toEml(m), labels: m.labels ?? (m.from.includes(DEMO_SELF) ? ['SENT'] : ['INBOX']) }));
 }
+
+/** How long after start the demo's "new mail" arrives, to show live delivery and notifications. */
+export const DEMO_ARRIVAL_MS = 20_000;
+
+/** A reply from Sofie that arrives while the demo is open. */
+export function demoArrival(now: number): { id: string; raw: string; labels: string[] } {
+  const m: Demo = {
+    id: 'dinner-4@gmail.com',
+    from: 'Sofie Hansen <sofie.hansen@example.org>',
+    subject: 'Re: Dinner on Friday?',
+    date: new Date(now).toISOString(),
+    inReplyTo: 'dinner-3@gmail.com',
+    body: 'Booked! 19:00, under Hansen. Shall we get a drink nearby first?',
+  };
+  return { id: m.id, raw: toEml(m), labels: ['INBOX', 'UNREAD'] };
+}
