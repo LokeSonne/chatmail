@@ -1,0 +1,180 @@
+diff --git a/dist/base64-decoder.cjs b/dist/base64-decoder.cjs
+index f4e9080589f46660b1fa3964979bf339b5aa820f..892a3b09c14b42e08726ea445744a36362d14428 100644
+--- a/dist/base64-decoder.cjs
++++ b/dist/base64-decoder.cjs
+@@ -53,7 +53,7 @@ class Base64Decoder {
+     if (this.remainder && !/^=+$/.test(this.remainder)) {
+       this.chunks.push((0, import_decode_strings.decodeBase64)(this.remainder));
+     }
+-    return (0, import_decode_strings.blobToArrayBuffer)(new Blob(this.chunks, { type: "application/octet-stream" }));
++    return Promise.resolve((0, import_decode_strings.concatChunks)(this.chunks));
+   }
+ }
+ 
+diff --git a/dist/decode-strings.cjs b/dist/decode-strings.cjs
+index ef88ade073fb75f657bde4c4b9f48c00ff9cffdc..2a336fb965fb5cf5a0d50bc0f2a17b14f3e24a6e 100644
+--- a/dist/decode-strings.cjs
++++ b/dist/decode-strings.cjs
+@@ -19,6 +19,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
+ var decode_strings_exports = {};
+ __export(decode_strings_exports, {
+   blobToArrayBuffer: () => blobToArrayBuffer,
++  concatChunks: () => concatChunks,
+   decodeBase64: () => decodeBase64,
+   decodeParameterValueContinuations: () => decodeParameterValueContinuations,
+   decodeURIComponentWithCharset: () => decodeURIComponentWithCharset,
+@@ -77,6 +78,28 @@ function getDecoder(charset) {
+   }
+   return decoder;
+ }
++function concatChunks(chunks) {
++  const parts = chunks.map((chunk) => {
++    if (typeof chunk === "string") {
++      return textEncoder.encode(chunk);
++    }
++    if (chunk instanceof ArrayBuffer) {
++      return new Uint8Array(chunk);
++    }
++    return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
++  });
++  let length = 0;
++  for (const part of parts) {
++    length += part.byteLength;
++  }
++  const result = new Uint8Array(length);
++  let offset = 0;
++  for (const part of parts) {
++    result.set(part, offset);
++    offset += part.byteLength;
++  }
++  return result.buffer;
++}
+ async function blobToArrayBuffer(blob) {
+   if ("arrayBuffer" in blob) {
+     return await blob.arrayBuffer();
+@@ -234,6 +257,7 @@ function decodeParameterValueContinuations(header) {
+ // Annotate the CommonJS export names for ESM import in node:
+ 0 && (module.exports = {
+   blobToArrayBuffer,
++  concatChunks,
+   decodeBase64,
+   decodeParameterValueContinuations,
+   decodeURIComponentWithCharset,
+diff --git a/dist/pass-through-decoder.cjs b/dist/pass-through-decoder.cjs
+index 4cfbb54efd526e650e465184eecbc4d9275c980e..48be8242561031ce9ad9b0acf55e503b684e97b3 100644
+--- a/dist/pass-through-decoder.cjs
++++ b/dist/pass-through-decoder.cjs
+@@ -31,7 +31,7 @@ class PassThroughDecoder {
+     this.chunks.push("\n");
+   }
+   finalize() {
+-    return (0, import_decode_strings.blobToArrayBuffer)(new Blob(this.chunks, { type: "application/octet-stream" }));
++    return Promise.resolve((0, import_decode_strings.concatChunks)(this.chunks));
+   }
+ }
+ 
+diff --git a/dist/qp-decoder.cjs b/dist/qp-decoder.cjs
+index 00150feb13b4f3b557678863f9350a1b40770f8e..f820874a25851d56f32691832739df3a7a1445b5 100644
+--- a/dist/qp-decoder.cjs
++++ b/dist/qp-decoder.cjs
+@@ -112,7 +112,7 @@ class QPDecoder {
+       this.decodeChunks(this.remainder);
+       this.remainder = "";
+     }
+-    return (0, import_decode_strings.blobToArrayBuffer)(new Blob(this.chunks, { type: "application/octet-stream" }));
++    return Promise.resolve((0, import_decode_strings.concatChunks)(this.chunks));
+   }
+ }
+ 
+diff --git a/src/base64-decoder.js b/src/base64-decoder.js
+index 5aeca32e90b93aa52febe66fc24b8cffc3fa21e4..1d8d381ce351f1ad0d8854ea95ee941553552a5c 100644
+--- a/src/base64-decoder.js
++++ b/src/base64-decoder.js
+@@ -1,4 +1,4 @@
+-import { decodeBase64, blobToArrayBuffer } from './decode-strings.js';
++import { decodeBase64, concatChunks } from './decode-strings.js';
+ 
+ export default class Base64Decoder {
+     constructor(opts) {
+@@ -43,6 +43,6 @@ export default class Base64Decoder {
+             this.chunks.push(decodeBase64(this.remainder));
+         }
+ 
+-        return blobToArrayBuffer(new Blob(this.chunks, { type: 'application/octet-stream' }));
++        return Promise.resolve(concatChunks(this.chunks));
+     }
+ }
+diff --git a/src/decode-strings.js b/src/decode-strings.js
+index 1f58d411429bcd0e1e253ba33112e5c76a3fabfb..0406b978f13af098b55df284a9c048a05e37bdba 100644
+--- a/src/decode-strings.js
++++ b/src/decode-strings.js
+@@ -68,6 +68,33 @@ export function getDecoder(charset) {
+     return decoder;
+ }
+ 
++/**
++ * Joins decoded chunks (strings, ArrayBuffers or typed arrays) into one ArrayBuffer.
++ * Used instead of `new Blob(chunks)`, which React Native cannot build from bytes.
++ */
++export function concatChunks(chunks) {
++    const parts = chunks.map(chunk => {
++        if (typeof chunk === 'string') {
++            return textEncoder.encode(chunk);
++        }
++        if (chunk instanceof ArrayBuffer) {
++            return new Uint8Array(chunk);
++        }
++        return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
++    });
++    let length = 0;
++    for (const part of parts) {
++        length += part.byteLength;
++    }
++    const result = new Uint8Array(length);
++    let offset = 0;
++    for (const part of parts) {
++        result.set(part, offset);
++        offset += part.byteLength;
++    }
++    return result.buffer;
++}
++
+ /**
+  * Converts a Blob into an ArrayBuffer
+  * @param {Blob} blob Blob to convert
+diff --git a/src/pass-through-decoder.js b/src/pass-through-decoder.js
+index ad1c2229fa5b1cf0315719368bb87c3e268f865a..ede63c9d4e90e8a4a7f0ae8e8dbb461c219a950c 100644
+--- a/src/pass-through-decoder.js
++++ b/src/pass-through-decoder.js
+@@ -1,4 +1,4 @@
+-import { blobToArrayBuffer } from './decode-strings.js';
++import { concatChunks } from './decode-strings.js';
+ 
+ export default class PassThroughDecoder {
+     constructor() {
+@@ -12,6 +12,6 @@ export default class PassThroughDecoder {
+ 
+     finalize() {
+         // convert an array of arraybuffers into a blob and then back into a single arraybuffer
+-        return blobToArrayBuffer(new Blob(this.chunks, { type: 'application/octet-stream' }));
++        return Promise.resolve(concatChunks(this.chunks));
+     }
+ }
+diff --git a/src/qp-decoder.js b/src/qp-decoder.js
+index 9895c669e915281122e42e78808867e028ffdf25..3f1cdf5e62f903eafebe3a422d52d6d8c57181bb 100644
+--- a/src/qp-decoder.js
++++ b/src/qp-decoder.js
+@@ -1,4 +1,4 @@
+-import { blobToArrayBuffer } from './decode-strings.js';
++import { concatChunks } from './decode-strings.js';
+ 
+ // Regex patterns compiled once for performance
+ const VALID_QP_REGEX = /^=[a-f0-9]{2}$/i;
+@@ -117,6 +117,6 @@ export default class QPDecoder {
+         }
+ 
+         // convert an array of arraybuffers into a blob and then back into a single arraybuffer
+-        return blobToArrayBuffer(new Blob(this.chunks, { type: 'application/octet-stream' }));
++        return Promise.resolve(concatChunks(this.chunks));
+     }
+ }

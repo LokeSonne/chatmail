@@ -82,6 +82,14 @@ The main design decisions, why they were made, and what they cost.
 
 **Cost:** A larger bundle (a few hundred KB of font files).
 
+## Polyfill web globals on mobile
+
+**Decision:** The core keeps using web-standard globals (WebCrypto, `TextDecoder`, `atob`/`btoa`, `URLSearchParams`), and the mobile app installs the missing ones at start: react-native-quick-crypto for `crypto`, `@exodus/bytes` for `TextDecoder`. postal-mime is patched to stop building `Blob`s from bytes, which React Native can't do. `checkRuntime()` in the core runs the core's own code paths to show that everything is there.
+
+**Why:** The same globals exist in browsers, Node and Tauri's webview, so desktop and tests need nothing extra. Passing crypto and text decoding in as parameters would touch most of the core for one platform, and postal-mime would still use the globals.
+
+**Cost:** A native crypto module, so the mobile app needs development builds instead of Expo Go. The postal-mime patch has to be redone on each upgrade, until it is sent upstream.
+
 ## Deferred by choice
 
 - **Edit sync between devices** waits until there is a second platform (mobile). The core supports it; the app doesn't use it yet.

@@ -18,3 +18,4 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @chatmail/desktop exec vite build
+      - run: pnpm --filter @chatmail/mobile bundle
